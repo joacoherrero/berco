@@ -1,0 +1,99 @@
+{
+  "name": "Flow Corregido",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "fc3c0fd8-9c0e-44f5-873e-d3004ee4950d",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [0, 0],
+      "id": "f5f74091-a783-4566-abf0-9ac6d6fa3aa3",
+      "name": "Webhook",
+      "webhookId": "fc3c0fd8-9c0e-44f5-873e-d3004ee4950d"
+    },
+    {
+      "parameters": {
+        "jsCode": "// CÓDIGO CORREGIDO DEL NODO PARSEO\n// Copia el contenido completo de nodo_parseo_mejorado.js aquí"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [352, 0],
+      "id": "5f1f5322-6bac-43fa-879e-67d8311032ec",
+      "name": "Parseo"
+    },
+    {
+      "parameters": {
+        "jsCode": "// CÓDIGO CORREGIDO DEL NODO PREPARACIÓN\n// Copia el contenido completo de nodo_preparacion_datos.js aquí"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [704, 0],
+      "id": "6f2f5322-6bac-43fa-879e-67d8311032ec",
+      "name": "Preparación de los datos"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/1Sv_1JB-fzE7p_JUMNn_70R1kAmwA3iNJqMOS4awscDE/values:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{$json}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1056, 0],
+      "id": "49be6c25-b760-491c-8a9e-5a5fb3336b88",
+      "name": "HTTP Request"
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Parseo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parseo": {
+      "main": [
+        [
+          {
+            "node": "Preparación de los datos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparación de los datos": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "updatedAt": "2024-01-01T00:00:00.000Z",
+  "versionId": "1"
+}

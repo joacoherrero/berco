@@ -1,0 +1,153 @@
+{
+  "name": "Cómputo Métrico - Flow Mejorado",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "fc3c0fd8-9c0e-44f5-873e-d3004ee4950d",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [0, 0],
+      "id": "webhook-node",
+      "name": "Webhook Typeform"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Código del nodo_parseo_mejorado.js aquí\n// (El contenido completo del archivo nodo_parseo_mejorado.js)"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [352, 0],
+      "id": "parseo-node",
+      "name": "Parseo y Cálculos"
+    },
+    {
+      "parameters": {
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/1Sv_1JB-fzE7p_JUMNn_70R1kAmwA3iNJqMOS4awscDE/values/'Planilla'!A1:Z500",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [352, 176],
+      "id": "leer-planilla-node",
+      "name": "Leer Planilla",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "qY6BMyYglXafCrot",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [704, 16],
+      "id": "merge-node",
+      "name": "Merge Datos"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Código del nodo_preparacion_datos.js aquí\n// (El contenido completo del archivo nodo_preparacion_datos.js)"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [944, 208],
+      "id": "preparacion-datos-node",
+      "name": "Preparación para Sheets"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/1Sv_1JB-fzE7p_JUMNn_70R1kAmwA3iNJqMOS4awscDE/values:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{$json}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1168, 16],
+      "id": "escribir-sheets-node",
+      "name": "Escribir a Google Sheets",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "qY6BMyYglXafCrot",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "webhook-node": {
+      "main": [
+        [
+          {
+            "node": "parseo-node",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "parseo-node": {
+      "main": [
+        [
+          {
+            "node": "merge-node",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "leer-planilla-node": {
+      "main": [
+        [
+          {
+            "node": "merge-node",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "merge-node": {
+      "main": [
+        [
+          {
+            "node": "preparacion-datos-node",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "preparacion-datos-node": {
+      "main": [
+        [
+          {
+            "node": "escribir-sheets-node",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "updatedAt": "2025-01-27T00:00:00.000Z",
+  "versionId": "1"
+}

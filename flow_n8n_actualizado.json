@@ -1,0 +1,2535 @@
+{
+  "name": "Borrador step 2",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "fc3c0fd8-9c0e-44f5-873e-d3004ee4950d",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "f5f74091-a783-4566-abf0-9ac6d6fa3aa3",
+      "name": "Webhook",
+      "webhookId": "fc3c0fd8-9c0e-44f5-873e-d3004ee4950d"
+    },
+    {
+      "parameters": {
+        "jsCode": "/**\n * n8n Code node (JavaScript) - Versión mejorada y optimizada\n * INPUT: objeto Typeform completo (webhook) en $json\n * OUTPUT: {\n *   cleaned: {...},         // respuestas limpias y normalizadas\n *   calculadas: {\n *     por_fachada: { 1:{...}, 2:{...}, 3:{...}, 4:{...} },\n *     totales: {...}\n *   }\n * }\n */\n\n// =====================\n// 1) Limpieza / Normalización\n// =====================\n\nconst formResponse = $json?.body?.form_response || $json?.form_response || $json;\nif (!formResponse?.definition || !formResponse?.answers) {\n  return [{ json: { error: \"No encuentro form_response.definition/answers en el input\" } }];\n}\n\nconst fields = formResponse.definition.fields;\nconst answers = formResponse.answers;\n\n// Helpers de normalización\nconst toSnake = (s) => (s || \"\")\n  .toString()\n  .toLowerCase()\n  .normalize(\"NFD\").replace(/[\\u0300-\\u036f]/g, \"\") // saca acentos\n  .replace(/[^a-z0-9]+/g, \"_\")\n  .replace(/^_+|_+$/g, \"\");\n\nconst trimUnders = (s) => s.replace(/^_+|_+$/g, \"\");\n\nconst parseTitle = (title) => {\n  // Detecta si el título inicia con \"N. \" -> devuelve { n: 1..4|null, base: string sin el \"N. \" }\n  const m = (title || \"\").match(/^\\s*(\\d+)\\.\\s*(.*)$/);\n  if (m) {\n    const n = parseInt(m[1], 10);\n    const base = m[2] || \"\";\n    return { n: (n >= 1 && n <= 4) ? n : null, base };\n  }\n  return { n: null, base: title || \"\" };\n};\n\n// Mapa ref -> { varName, fachadaN (1..4|null) }\nconst fieldMap = {};\nfields.forEach(f => {\n  const { n, base } = parseTitle(f.title);\n  const baseSnake = toSnake(base);\n  const varName = n ? `fachada_${n}_${baseSnake}` : toSnake(f.title);\n  fieldMap[f.ref] = { varName: trimUnders(varName), fachada: n };\n});\n\n// Limpieza: respuesta → objeto plano cleaned\nconst cleaned = {};\nconst ensureArray = (v) => Array.isArray(v) ? v : (v != null ? [v] : []);\nconst isFiniteNum = (x) => typeof x === \"number\" && isFinite(x);\nconst toNum = (v) => {\n  if (v === null || v === undefined) return 0;\n  if (typeof v === \"number\") return isFinite(v) ? v : 0;\n  const parsed = parseFloat(String(v).replace(\",\", \".\"));\n  return isFinite(parsed) ? parsed : 0;\n};\n\nanswers.forEach(a => {\n  const ref = a?.field?.ref;\n  if (!ref || !fieldMap[ref]) return;\n  const { varName } = fieldMap[ref];\n\n  switch (a.type) {\n    case \"text\":\n      cleaned[varName] = a.text;\n      break;\n    case \"date\":\n      cleaned[varName] = a.date;\n      break;\n    case \"number\":\n      cleaned[varName] = toNum(a.number);\n      break;\n    case \"choice\":\n      cleaned[varName] = [a.choice?.label].filter(Boolean);\n      break;\n    case \"choices\":\n      cleaned[varName] = a.choices?.labels || [];\n      break;\n    case \"boolean\":\n      cleaned[varName] = !!a.boolean;\n      break;\n    default:\n      // Fallback: intenta guardar el valor bruto\n      cleaned[varName] = a[a.type] ?? null;\n  }\n});\n\n// =====================\n// 2) Cálculos según las reglas proporcionadas\n// =====================\n\n// Helpers de cálculos\nconst norm = (s) => (s || \"\").toString().toLowerCase().normalize(\"NFD\").replace(/[\\u0300-\\u036f]/g, \"\");\nconst hasLabelExact = (vals, target) => ensureArray(vals).some(l => norm(l) === norm(target));\nconst hasWord = (vals, word) => ensureArray(vals).some(l => norm(l).includes(norm(word)));\nconst N = (v) => toNum(v);\n\n// Getters globales\nconst get = (key) => cleaned[key];\n\n// Getters por fachada\nconst GF = (n, baseSnake) => cleaned[`fachada_${n}_${baseSnake}`];\n\n// Variables globales de materiales\nconst MAT_BARANDAS = get(\"barandas_de_balcones_de_que_material_son\");\nconst MAT_PASAMANOS = get(\"pasamanos_de_baranda_de_balcones_de_que_material_son\");\nconst MATERIAL_MARCO = get(\"seleccionar_material_del_marco\");\n\n// Reglas de materiales - CORREGIDAS\nconst ES_METAL_BARANDA = hasLabelExact(MAT_BARANDAS, \"Metálicas\") || hasWord(MAT_BARANDAS, \"hierro\") || hasWord(MAT_BARANDAS, \"galvanizado\");\nconst ES_MADERA_BARANDA = hasLabelExact(MAT_BARANDAS, \"Madera\");\nconst ES_METAL_PASAMANOS = hasLabelExact(MAT_PASAMANOS, \"Metálicos\") || hasWord(MAT_PASAMANOS, \"hierro\") || hasWord(MAT_PASAMANOS, \"galvanizado\");\nconst ES_MADERA_PASAMANOS = hasLabelExact(MAT_PASAMANOS, \"Madera\");\nconst MARCO_ES_METAL = hasLabelExact(MATERIAL_MARCO, \"Hierro\");\n\n// Variables globales de superficies y materiales\nconst MATERIAL_MURO = get(\"muro_material\") || get(\"1_muro_material\");\nconst MATERIAL_FRENTINES = get(\"frentines_material\") || get(\"1_frentines_material\");\nconst MATERIAL_CUBIERTA = get(\"de_que_material_son\");\nconst MATERIAL_CIELORRASO = get(\"seleccionar_material\");\n\n  // Variables globales para sellados y cantidades\nconst M_SELLADO_MARCO_MURO = N(get(\"sellado_de_marco_muro\"));\nconst M_JUNTA_ENTRE_PLACAS = N(get(\"sellado_de_junta_entre_placas\"));\n\n// Variables globales para sectores a reparar - CORREGIDO CON REF ID\nconst SECTORES_REPARAR = get(\"ed144785-cce1-4914-bca8-94060059207e\");\nconst INCLUYE_OTROS = ensureArray(SECTORES_REPARAR).some(s => norm(s).includes(\"otros\"));\n\n// Variables específicas encontradas en Typeform - CORREGIDAS CON REF IDs\nconst METROS_CUBICOS_TIERRA = N(get(\"2550c947-ce9c-431c-91ea-056816c67d2b\"));\nconst CANTIDAD_CABLES = N(get(\"4d37cfc3-c96f-48df-9fad-38665a20f751\"));\nconst EMPROLIJADO_CABLES_SI = hasLabelExact(get(\"d81b5359-19e8-4c18-bd66-3afacfd5058f\"), \"Si\");\nconst RETIRO_TIERRA_SI = hasLabelExact(get(\"488a348a-1a84-4442-97b3-89a78830a501\"), \"Si\");\n\n// -----------------------------\n// Cálculos POR FACHADA (1..4)\n// -----------------------------\nconst por_fachada = {};\n\nfor (let f = 1; f <= 4; f++) {\n  // Datos base por fachada\n  const LARGO_FACHADA = N(GF(f, \"largo_de_la_fachada_en_metros_completar_con_numeros\"));\n  const ALTO_FACHADA = N(GF(f, \"alto_de_la_fachada_en_metros_completar_con_numeros\"));\n  const SUP_FACHADA = LARGO_FACHADA * ALTO_FACHADA;\n\n  const L_FRENTINES = N(GF(f, \"largo_de_los_frentines_en_metros_completar_con_numeros\"));\n  const A_FRENTINES = N(GF(f, \"alto_de_los_frentines_en_metros_completar_con_numeros\"));\n  const C_FRENTINES = N(GF(f, \"cantidad_de_frentines_completar_con_numeros\"));\n  const SUP_FRENTINES_F = L_FRENTINES * A_FRENTINES * C_FRENTINES;\n\n  // Aberturas\n  const AN_VENT_VACIO = N(GF(f, \"ancho_de_las_ventanas_que_dan_al_vacio_en_metros_completar_con_numeros\"));\n  const AL_VENT_VACIO = N(GF(f, \"alto_de_las_ventanas_que_dan_al_vacio_en_metros_completar_con_numeros\"));\n  const C_VENT_VACIO = N(GF(f, \"cantidad_de_ventanas_que_dan_al_vacio_completar_con_numeros\"));\n\n  const AN_VENT_BALCON = N(GF(f, \"ancho_de_las_ventanas_que_dan_al_balcon_en_metros_completar_con_numeros\"));\n  const AL_VENT_BALCON = N(GF(f, \"alto_de_las_ventanas_que_dan_al_balcon_en_metros_completar_con_numeros\"));\n  const C_VENT_BALCON = N(GF(f, \"cantidad_de_ventanas_que_dan_al_balcon_en_unidades_completar_con_numeros\"));\n\n  // Superficie de muro = superficie fachada - superficie frentines - superficie aberturas\n  const SUP_ABERTURAS = (AN_VENT_VACIO * AL_VENT_VACIO * C_VENT_VACIO) + (AN_VENT_BALCON * AL_VENT_BALCON * C_VENT_BALCON);\n  const SUP_MURO = SUP_FACHADA - SUP_FRENTINES_F - SUP_ABERTURAS;\n\n  // Barandas\n  const L_BARANDAS = N(GF(f, \"barandas_de_balcones_cuanto_miden_las_barandas\"));\n  const C_BARANDAS = N(GF(f, \"barandas_de_balcones_cuantas_barandas_hay\"));\n\n  // Tratamientos (sí/no) por fachada\n  const LIMPIEZA_FACHADA = get(`fachada_${f}_se_necesita_limpiar_la_fachada`);\n  // Como los campos de tratamiento no existen en Typeform, asumimos que:\n  // - Si material es metálico → aplicar tratamiento anticorrosivo\n  // - Si material es madera → aplicar re-barnizado\n  const TRAT_BARANDAS = ES_METAL_BARANDA ? [\"Si\"] : [\"No\"];\n  const REBARN_PASAMANOS = ES_MADERA_PASAMANOS ? [\"Si\"] : [\"No\"];\n\n  // Vidrios\n  const REEMPL_VIDRIOS_SI = hasLabelExact(get(\"hay_que_reemplazar_los_vidrios\"), \"Si\");\n  const L_VID = N(get(`fachada_${f}_largo_de_los_vidrios`));\n  const A_VID = N(get(`fachada_${f}_alto_de_los_vidrios`));\n  const C_VID = N(get(`fachada_${f}_cuantos_vidrios_hay_que_reemplazar`));\n\n  // Marcos y persianas\n  const TRAT_MARCOS_VACIO_SI = hasLabelExact(get(`fachada_${f}_hay_que_aplicar_tratamiento_anticorrosivo_y_pintura_en_marcos_exteriores_de_aberturas_que_dan_al_vacio_lo_que_se_ve_del_exterior_con_la_cortina_baja`), \"Si\");\n  const TRAT_MARCOS_BALCON_SI = hasLabelExact(get(`fachada_${f}_hay_que_aplicar_tratamiento_anticorrosivo_y_pintura_en_marcos_exteriores_de_aberturas_que_dan_al_balcon`), \"Si\");\n\n  const PERSIANA_VACIO_SI = hasLabelExact(get(`fachada_${f}_hay_que_aplicar_re_barnizado_o_pintura_de_persianas_que_dan_al_vacio`), \"Si\");\n  const PERSIANA_BALCON_SI = hasLabelExact(get(`fachada_${f}_hay_que_aplicar_re_barnizado_o_pintura_de_persianas_que_dan_al_balcon`), \"Si\");\n\n  // Cubiertas por fachada\n  const L_CUBIERTA = N(get(`fachada_${f}_largo_de_la_cubierta_o_techo_ingresar_en_metros_en_numeros`));\n  const A_CUBIERTA = N(get(`fachada_${f}_ancho_de_la_cubierta_o_techo`));\n  const C_CUBIERTAS = N(get(`fachada_${f}_cantidad_de_cubiertas_o_techos`));\n\n  // Cielorrasos por fachada\n  const L_CIELORRASO = N(get(`fachada_${f}_largo_de_los_cielorrasos`));\n  const A_CIELORRASO = N(get(`fachada_${f}_ancho_de_los_cielorrasos`));\n  const C_CIELORRASOS = N(get(`fachada_${f}_cantidad_de_cielorrasos`));\n\n  // ---- Cálculos según las reglas proporcionadas ----\n  const fachadaCalc = {\n    // 1. Limpieza de los sectores a intervenir (m²)\n    limpieza_de_los_sectores_a_intervenir_m2: hasLabelExact(LIMPIEZA_FACHADA, \"Si\") ? SUP_FACHADA : 0,\n\n    // 2. Reparaciones en hormigón / mampostería (m²) - placeholder según relevamiento\n    reparaciones_en_hormigon_mamposteria: N(get(`fachada_${f}_muro_cuantas_reparaciones_de_hormigon_hay_que_realizar`)) + N(get(`fachada_${f}_frentines_cuantas_reparaciones_de_hormigon_hay_que_realizar`)),\n\n    // 3. Sellado de grietas, rajaduras y fisuras (ml) - placeholder según relevamiento\n    sellado_de_grietas_rajaduras_y_fisuras_ml: N(get(`fachada_${f}_muros_cuantas_grietas_rajaduras_y_fisuras_hay_que_reparar`)) + N(get(`fachada_${f}_frentines_cuantas_grietas_rajaduras_y_fisuras_hay_que_reparar`)),\n\n    // 4. Reparación en áreas de ladrillo visto / tejuelas (m²)\n    reparacion_en_areas_de_ladrillo_visto_m2: hasLabelExact(get(`fachada_${f}_muro_se_necesita_reparacion_en_areas_de_ladrillo_visto_tejuelas`), \"Si\") ? N(get(`fachada_${f}_muro_cuantos_metros_cuadrados_de_ladrillo_visto_tejuela_hay_que_reparar`)) : 0,\n\n    // 5. Reparaciones de revoques en fachada histórica (u)\n    reparaciones_de_revoques_en_fachada_historica_cantidad: hasLabelExact(get(\"es_un_edificio_con_fachada_historica\"), \"Si\") ? 1 : 0,\n\n    // 6. Impermeabilización y pintura (m²)\n    impermeabilizacion_y_pintura_m2: \n      (hasWord(MATERIAL_MURO, \"pintura\") ? SUP_MURO : 0) + \n      (hasWord(MATERIAL_FRENTINES, \"pintura\") ? SUP_FRENTINES_F : 0),\n\n    // 7. Aplicación de revestimiento renovador símil pétreo (m²)\n    aplicacion_revestimiento_simil_petreo_m2: \n      hasWord(MATERIAL_MURO, \"revestimiento\") ? (SUP_MURO + SUP_ABERTURAS) : 0,\n\n    // 8. Tratamiento/sellado de ladrillo a la vista (siliconado) (m²)\n    tratamiento_sellado_de_ladrillo_a_la_vista_siliconado_m2: \n      (hasWord(MATERIAL_MURO, \"ladrillo\") ? SUP_MURO : 0) + \n      (hasWord(MATERIAL_FRENTINES, \"pintura\") ? SUP_ABERTURAS : 0),\n\n    // 9. Recolocación de ladrillos (u)\n    recolocacion_de_ladrillos_cantidad: hasLabelExact(get(`fachada_${f}_muro_se_necesita_recolocacion_de_ladrillos`), \"Si\") ? N(get(`fachada_${f}_muro_cuantos_ladrillos_hay_que_recolocar`)) : 0,\n\n    // 10. Reparaciones de placas (u)\n    reparaciones_de_placas_cantidad: hasLabelExact(get(`fachada_${f}_frentines_se_necesita_reparacion_de_placas`), \"Si\") ? N(get(`fachada_${f}_frentines_cuantas_placas_hay_que_reparar`)) : 0,\n\n    // 11. Reemplazo de placas (u)\n    reemplazo_de_placas_cantidad: hasLabelExact(get(`fachada_${f}_frentines_se_necesita_reemplazo_de_placas`), \"Si\") ? N(get(`fachada_${f}_frentines_cuantas_placas_hay_que_reemplazar`)) : 0,\n\n    // 12. Molduras (cantidad) (u) - CORREGIDO CON REF ID\n    cantidad_de_molduras_cantidad: hasLabelExact(get(\"447b535e-e00c-4529-a284-2900c80848ef\"), \"Si\") ? 1 : 0,\n\n    // 13. Tratamiento anticorrosivo y pintura en barandas de balcón (ml)\n    tratamiento_anticorrosivo_y_pintura_en_barandas_ml: \n      (ES_METAL_BARANDA && hasLabelExact(TRAT_BARANDAS, \"Si\")) ? (L_BARANDAS * C_BARANDAS) : 0,\n\n    // 14. Re-barnizado o pintura de pasamanos de barandas (ml)\n    re_barnizado_o_pintura_de_pasamanos_ml: \n      (ES_MADERA_BARANDA && hasLabelExact(REBARN_PASAMANOS, \"Si\")) ? (L_BARANDAS * C_BARANDAS) : 0,\n\n    // 15. Tratamiento anticorrosivo y pintura en pasamanos (ml)\n    tratamiento_anticorrosivo_y_pintura_en_pasamanos_ml: \n      (ES_METAL_PASAMANOS && hasLabelExact(get(\"tratamiento_anticorrosivo_y_pintura_en_pasamanos_de_barandas_de_balcon\"), \"Si\")) ? (L_BARANDAS * C_BARANDAS) : 0,\n\n    // 16. Re-barnizado o pintura en pasamanos (ml)\n    re_barnizado_o_pintura_en_pasamanos_ml: \n      (ES_MADERA_PASAMANOS && hasLabelExact(get(\"re_barnizado_o_pintura_en_pasamanos_de_barandas_de_balcon\"), \"Si\")) ? (L_BARANDAS * C_BARANDAS) : 0,\n\n    // 17. Tratamiento anticorrosivo y pintura en marcos (dan al vacío) (ml)\n    tratamiento_anticorrosivo_y_pintura_en_marcos_vacio_ml: \n      (MARCO_ES_METAL && TRAT_MARCOS_VACIO_SI) ? (2 * (AN_VENT_VACIO + AL_VENT_VACIO) * C_VENT_VACIO) : 0,\n\n    // 18. Tratamiento anticorrosivo y pintura en marcos (dan al balcón) (ml)\n    tratamiento_anticorrosivo_y_pintura_en_marcos_balcon_ml: \n      (MARCO_ES_METAL && TRAT_MARCOS_BALCON_SI) ? (2 * (AN_VENT_BALCON + AL_VENT_BALCON) * C_VENT_BALCON) : 0,\n\n    // 19. Re-barnizado o pintura de persianas (dan al vacío) (ml)\n    re_barnizado_o_pintura_de_persianas_vacio_ml: \n      PERSIANA_VACIO_SI ? (2 * (AN_VENT_VACIO + AL_VENT_VACIO) * C_VENT_VACIO) : 0,\n\n    // 20. Re-barnizado o pintura de persianas (dan al balcón) (ml)\n    re_barnizado_o_pintura_de_persianas_balcon_ml: \n      PERSIANA_BALCON_SI ? (2 * (AN_VENT_BALCON + AL_VENT_BALCON) * C_VENT_BALCON) : 0,\n\n    // 21. Reemplazo de vidrios (m²)\n    reemplazo_de_vidrios_m2: \n      REEMPL_VIDRIOS_SI ? (L_VID * A_VID * C_VID) : 0,\n\n    // 22. Sellado marco–muro (ml)\n    sellado_marco_muro_ml: M_SELLADO_MARCO_MURO,\n\n    // 23. Sellado de junta entre placas (ml)\n    sellado_de_junta_entre_placas_ml: M_JUNTA_ENTRE_PLACAS,\n\n    // 24. Cateo de fachada (m²)\n    cateo_de_fachada_m2: hasLabelExact(get(\"cateo\"), \"Si\") ? SUP_FACHADA : 0,\n\n    // Impermeabilización de cubierta según material\n    impermeabilizacion_cubierta_losa_hormigon_m2: \n      hasLabelExact(MATERIAL_CUBIERTA, \"Losa de hormigón con membrana asfáltica / líquida\") ? (L_CUBIERTA * A_CUBIERTA * C_CUBIERTAS) : 0,\n\n    impermeabilizacion_cubierta_placas_ceramicas_m2: \n      hasLabelExact(MATERIAL_CUBIERTA, \"Placas cerámicas / de hormigón / asfálticas\") ? (L_CUBIERTA * A_CUBIERTA * C_CUBIERTAS) : 0,\n\n    impermeabilizacion_cubierta_chapa_galvanizada_m2: \n      hasLabelExact(MATERIAL_CUBIERTA, \"Chapa galvanizada / pintada / trapezoidal\") ? (L_CUBIERTA * A_CUBIERTA * C_CUBIERTAS) : 0,\n\n    impermeabilizacion_cubierta_verde_terraza_m2: \n      hasLabelExact(MATERIAL_CUBIERTA, \"Cubiertas verdes / terrazas ajardinadas\") ? (L_CUBIERTA * A_CUBIERTA * C_CUBIERTAS) : 0,\n\n    impermeabilizacion_cubierta_aislaciones_m2: \n      hasLabelExact(MATERIAL_CUBIERTA, \"Aislaciones (EPS / PU / lana de vidrio)\") ? (L_CUBIERTA * A_CUBIERTA * C_CUBIERTAS) : 0,\n\n    // Cielorraso: impermeabilización según material\n    cielorraso_impermeabilizacion_yeso_aplicado_m2: \n      hasLabelExact(MATERIAL_CIELORRASO, \"Yeso aplicado / suspendido\") ? (L_CIELORRASO * A_CIELORRASO * C_CIELORRASOS) : 0,\n\n    cielorraso_impermeabilizacion_placas_yeso_m2: \n      hasLabelExact(MATERIAL_CIELORRASO, \"Placas de yeso (durlock)\") ? (L_CIELORRASO * A_CIELORRASO * C_CIELORRASOS) : 0,\n\n    cielorraso_impermeabilizacion_madera_m2: \n      hasLabelExact(MATERIAL_CIELORRASO, \"Madera\") ? (L_CIELORRASO * A_CIELORRASO * C_CIELORRASOS) : 0,\n\n    cielorraso_impermeabilizacion_metalico_m2: \n      hasLabelExact(MATERIAL_CIELORRASO, \"Metálico (rejilla / microperforado)\") ? (L_CIELORRASO * A_CIELORRASO * C_CIELORRASOS) : 0,\n  };\n\n  por_fachada[f] = fachadaCalc;\n}\n\n// -----------------------------\n// Totales (sumatoria 1..4)\n// -----------------------------\nconst sumKeys = (objs) => {\n  const acc = {};\n  for (const o of objs) {\n    Object.entries(o).forEach(([k, v]) => {\n      const nv = N(v);\n      acc[k] = (acc[k] || 0) + (isFiniteNum(nv) ? nv : 0);\n    });\n  }\n  return acc;\n};\n\nconst totales = sumKeys([por_fachada[1], por_fachada[2], por_fachada[3], por_fachada[4]].filter(Boolean));\n\n// Variables globales adicionales\nconst variables = {\n  // Andamiaje y mano de obra - CORREGIDOS CON REF IDs\n  andamiaje_tubular: N(get(\"3b1607e0-4750-47cf-8fdc-9696d409d983\")),\n  balancines_electromecanicos: N(get(\"ba326f97-d3c2-467f-aaf4-a19a0c1753dd\")),\n  \n  // Mano de obra\n  mano_obra: {\n    capataz: N(get(\"capataz_puntero_por_cantidad_de_jornadas_completar_con_numeros\")),\n    oficial: N(get(\"oficial_balancinero_silletero_por_cantidad_de_jornadas_completar_con_numeros\")),\n    ayudante: N(get(\"ayudante_por_cantidad_de_jornadas_completar_con_numeros\"))\n  },\n  \n  // Otros - CORREGIDOS CON VALORES REALES\n  vegetacion_invasiva_a_retirar: INCLUYE_OTROS ? 1 : 0,\n  cables_a_emprolijar: EMPROLIJADO_CABLES_SI ? CANTIDAD_CABLES : 0,\n  metros_cubicos_tierra_a_retirar: RETIRO_TIERRA_SI ? METROS_CUBICOS_TIERRA : 0\n};\n\n// Salida\nreturn [{\n  json: {\n    cleaned,\n    calculadas: { \n      por_fachada, \n      totales \n    },\n    variables\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        352,
+        0
+      ],
+      "id": "5f1f5322-6bac-43fa-879e-67d8311032ec",
+      "name": "Parseo"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/1Sv_1JB-fzE7p_JUMNn_70R1kAmwA3iNJqMOS4awscDE/values:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{$json}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1168,
+        16
+      ],
+      "id": "49be6c25-b760-491c-8a9e-5a5fb3336b88",
+      "name": "HTTP Request",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "qY6BMyYglXafCrot",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        704,
+        16
+      ],
+      "id": "f7279ecf-3ca5-45ca-b57c-e75720963692",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/1Sv_1JB-fzE7p_JUMNn_70R1kAmwA3iNJqMOS4awscDE/values/'Planilla'!A1:Z500",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        352,
+        176
+      ],
+      "id": "ee749e51-aed6-4faf-b71d-e536a763285b",
+      "name": "Leer Planilla",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "qY6BMyYglXafCrot",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "/**\n * n8n Code (JavaScript) — Preparación de datos para Google Sheets\n * INPUT: Datos procesados del nodo anterior\n * OUTPUT: Body para spreadsheets.values:batchUpdate\n */\n\nconst S = v => v == null ? \"\" : String(v);\nconst N = v => {\n  if (v == null || v === \"\") return 0;\n  if (typeof v === \"number\") return Number.isFinite(v) ? v : 0;\n  const x = parseFloat(S(v).replace(\",\", \".\"));\n  return Number.isFinite(x) ? x : 0;\n};\n\nconst toRowValues = (arr4) => {\n  const a = Array.isArray(arr4) ? arr4 : [];\n  return [0,0,0,0].map((_,i) => N(a[i] ?? 0));\n};\n\n// ---- helpers para encontrar campos en cualquier item ----\nconst all = $input.all().map(i => i.json);\nconst findField = (name) => {\n  if ($json && $json[name] != null) return $json[name];\n  for (const it of all) {\n    if (it && it[name] != null) return it[name];\n    if (Array.isArray(it)) {\n      const hit = it.find(x => x && x[name] != null);\n      if (hit) return hit[name];\n    }\n  }\n  return null;\n};\n\nconst findCleaned = () => {\n  if ($json && $json.cleaned) return $json.cleaned;\n  for (const it of all) {\n    if (it && it.cleaned) return it.cleaned;\n    if (Array.isArray(it)) {\n      const hit = it.find(x => x && x.cleaned);\n      if (hit) return hit.cleaned;\n    }\n  }\n  return null;\n};\n\nconst findCalculadas = () => {\n  if ($json && $json.calculadas) return $json.calculadas;\n  for (const it of all) {\n    if (it && it.calculadas) return it.calculadas;\n    if (Array.isArray(it)) {\n      const hit = it.find(x => x && x.calculadas);\n      if (hit) return hit.calculadas;\n    }\n  }\n  return null;\n};\n\n// ---- tomar variables / mano_obra / andamiaje ----\nconst calculadas = findCalculadas();\nif (!calculadas) {\n  throw new Error(\"No encontré 'calculadas' en la entrada del nodo.\");\n}\n\nconst por_fachada = calculadas.por_fachada || {};\nconst totales = calculadas.totales || {};\n\nlet MO = findField(\"mano_obra\");\nlet ANDA = findField(\"andamiaje_tubular\");\n\n// fallback a cleaned si falta MO o ANDA\nif (!MO) {\n  const cleaned = findCleaned();\n  if (cleaned) {\n    MO = {\n      capataz:  N(cleaned[\"capataz_puntero_por_cantidad_de_jornadas_completar_con_numeros\"]),\n      oficial:  N(cleaned[\"oficial_balancinero_silletero_por_cantidad_de_jornadas_completar_con_numeros\"]),\n      ayudante: N(cleaned[\"ayudante_por_cantidad_de_jornadas_completar_con_numeros\"]),\n    };\n  }\n}\nif (ANDA == null) {\n  const cleaned = findCleaned();\n  if (cleaned) ANDA = N(cleaned[\"cuantos_andamiajes_tubulares_se_necesitan\"]);\n}\n\n// ---- Config y mapping ----\nconst SHEET = \"Planilla\";\nconst range4 = (r1) => `${SHEET}!D${r1}:G${r1}`;\nconst data = [];\n\n// Fila de Andamiaje tubular (según tu planilla: ítem 4 → fila 12)\nconst ANDAMIAJE_ROW = 12;\nconst BALANCINES_ROW = 13;\n\n// Mapa variable -> fila (col B) en 'Planilla'\nconst rowMap = {\n  // Reparaciones / varios\n  limpieza_de_los_sectores_a_intervenir_m2: 14,\n  reparaciones_en_hormigon_mamposteria: 15,\n  sellado_de_grietas_rajaduras_y_fisuras_ml: 16,\n  reparacion_en_areas_de_ladrillo_visto_m2: 17,\n  reparaciones_de_revoques_en_fachada_historica_cantidad: 18,\n  cantidad_de_molduras_cantidad: 21,\n\n  // Muros / Revestimientos\n  impermeabilizacion_y_pintura_m2: 23,\n  aplicacion_revestimiento_simil_petreo_m2: 24,\n  tratamiento_sellado_de_ladrillo_a_la_vista_siliconado_m2: 25,\n\n  // Cubiertas\n  impermeabilizacion_cubierta_losa_hormigon_m2: 26,\n  impermeabilizacion_cubierta_placas_ceramicas_m2: 27,\n  impermeabilizacion_cubierta_chapa_galvanizada_m2: 28,\n  impermeabilizacion_cubierta_verde_terraza_m2: 29,\n  impermeabilizacion_cubierta_aislaciones_m2: 30,\n\n  // Cielorrasos\n  cielorraso_impermeabilizacion_yeso_aplicado_m2: 31,\n  cielorraso_impermeabilizacion_placas_yeso_m2: 32,\n  cielorraso_impermeabilizacion_madera_m2: 33,\n  cielorraso_impermeabilizacion_metalico_m2: 34,\n\n  // Herrería / Madera / Aberturas\n  tratamiento_anticorrosivo_y_pintura_en_barandas_ml: 36,\n  tratamiento_anticorrosivo_y_pintura_en_marcos_vacio_ml: 37,\n  tratamiento_anticorrosivo_y_pintura_en_marcos_balcon_ml: 38,\n  tratamiento_anticorrosivo_y_pintura_en_pasamanos_ml: 39,\n  re_barnizado_o_pintura_de_pasamanos_ml: 41,\n  re_barnizado_o_pintura_de_persianas_vacio_ml: 42,\n  re_barnizado_o_pintura_de_persianas_balcon_ml: 43,\n  re_barnizado_o_pintura_en_pasamanos_ml: 44,\n  reemplazo_de_vidrios_m2: 56,\n\n  // Sellados / Cateo / Placas / Ladrillos\n  sellado_marco_muro_ml: 46,\n  sellado_de_junta_entre_placas_ml: 47,\n  cateo_de_fachada_m2: 49,\n  recolocacion_de_ladrillos_cantidad: 52,\n  reparaciones_de_placas_cantidad: 54,\n  reemplazo_de_placas_cantidad: 55,\n};\n\n// ---- D..G para variables por fachada ----\nfor (const [key, r1] of Object.entries(rowMap)) {\n  if (!r1) continue;\n  \n  // Crear array de 4 elementos (una por fachada)\n  const valores_fachadas = [\n    por_fachada[1]?.[key] || 0,\n    por_fachada[2]?.[key] || 0,\n    por_fachada[3]?.[key] || 0,\n    por_fachada[4]?.[key] || 0\n  ];\n  \n  data.push({\n    range: range4(r1),\n    values: [ valores_fachadas.map(N) ],\n  });\n}\n\n// ---- Andamiaje tubular: D12 (una celda) ----\nif (ANDA != null) {\n  data.push({ \n    range: `${SHEET}!D${ANDAMIAJE_ROW}`, \n    values: [[ N(ANDA) ]] \n  });\n}\n\n// ---- Balancines electromecánicos: D13 (una celda) ----\nconst balancines = findField(\"balancines_electromecanicos\");\nif (balancines != null) {\n  data.push({ \n    range: `${SHEET}!D${BALANCINES_ROW}`, \n    values: [[ N(balancines) ]] \n  });\n}\n\n// ---- Mano de Obra: D62, D63, D64 (una celda cada una) ----\nif (MO) {\n  const writeCell = (a1, val) => data.push({ range: `${SHEET}!${a1}`, values: [[ N(val) ]] });\n  writeCell(\"D62\", MO.capataz);\n  writeCell(\"D63\", MO.oficial);\n  writeCell(\"D64\", MO.ayudante);\n}\n\n// ---- Escribir información básica del proyecto ----\nconst cleaned = findCleaned();\nif (cleaned) {\n  // Dirección de la obra (B2)\n  if (cleaned.direccion_de_la_propiedad_relevada) {\n    data.push({\n      range: `${SHEET}!B2`,\n      values: [[ cleaned.direccion_de_la_propiedad_relevada ]]\n    });\n  }\n  \n  // Fecha entrega de presupuesto (B3)\n  if (cleaned.fecha_del_relevamiento) {\n    const fecha = new Date(cleaned.fecha_del_relevamiento);\n    const fechaFormateada = fecha.toLocaleDateString('es-AR');\n    data.push({\n      range: `${SHEET}!B3`,\n      values: [[ fechaFormateada ]]\n    });\n  }\n}\n\n// ---- Body para Sheets API ----\nreturn [{\n  json: {\n    valueInputOption: \"USER_ENTERED\",\n    includeValuesInResponse: false,\n    data\n  }\n}];\n\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        944,
+        16
+      ],
+      "id": "f72f01b4-c289-4bf8-910d-5ea00536b34f",
+      "name": "Code"
+    }
+  ],
+  "pinData": {
+    "Webhook": [
+      {
+        "json": {
+          "headers": {
+            "host": "archytasai.app.n8n.cloud",
+            "user-agent": "Typeform Webhooks",
+            "content-length": "41839",
+            "accept-encoding": "gzip, br",
+            "cdn-loop": "cloudflare; loops=1; subreqs=1",
+            "cf-connecting-ip": "18.210.136.162",
+            "cf-ew-via": "15",
+            "cf-ipcountry": "US",
+            "cf-ray": "98464df8722f13b1-IAD",
+            "cf-visitor": "{\"scheme\":\"https\"}",
+            "cf-worker": "n8n.cloud",
+            "content-type": "application/json",
+            "traceparent": "00-8d8adc89da9b30b91f1676b4f750ae50-79917ab8b9ede59a-01",
+            "x-forwarded-for": "18.210.136.162, 162.158.78.249",
+            "x-forwarded-host": "archytasai.app.n8n.cloud",
+            "x-forwarded-port": "443",
+            "x-forwarded-proto": "https",
+            "x-forwarded-server": "traefik-prod-users-gwc-37-d47f5fc8c-zjdhc",
+            "x-is-trusted": "yes",
+            "x-real-ip": "18.210.136.162"
+          },
+          "params": {},
+          "query": {},
+          "body": {
+            "event_id": "01K5Z3BX70EHW6YKRA5W1JD1QB",
+            "event_type": "form_response",
+            "form_response": {
+              "form_id": "DiITeGlm",
+              "token": "1wy98zrkqorwb1dhit1wthr0sqt82bt4",
+              "landed_at": "2025-09-25T00:05:55Z",
+              "submitted_at": "2025-09-25T00:11:29Z",
+              "definition": {
+                "id": "DiITeGlm",
+                "title": "X Sector | Relevamiento (final)",
+                "fields": [
+                  {
+                    "id": "ZJG3Lyte9NK3",
+                    "ref": "95115bfb-9c32-4f7b-a104-993b22a72611",
+                    "type": "date",
+                    "title": "Fecha del relevamiento",
+                    "properties": {}
+                  },
+                  {
+                    "id": "PsY6Aam5uxvU",
+                    "ref": "55730eea-58b4-4f6b-acc1-100c0ad07932",
+                    "type": "short_text",
+                    "title": "Dirección de la propiedad relevada",
+                    "properties": {}
+                  },
+                  {
+                    "id": "CKZ6Uj3ZmAe0",
+                    "ref": "b1b3552b-72d7-4a1d-a2ec-1f78a6326dcb",
+                    "type": "number",
+                    "title": "ID numérico de la propiedad",
+                    "properties": {}
+                  },
+                  {
+                    "id": "tTMYA2izS4RU",
+                    "ref": "3022d084-c3bd-4d6b-93ca-29e4153148f0",
+                    "type": "number",
+                    "title": "Cuántos pisos tiene el edificio?",
+                    "properties": {}
+                  },
+                  {
+                    "id": "5r088S7Z2L6x",
+                    "ref": "247fb2f8-b10c-494d-a16a-92ea6762d654",
+                    "type": "number",
+                    "title": "Cuál es la altura de los pisos?",
+                    "properties": {}
+                  },
+                  {
+                    "id": "uy0YTf3OG99m",
+                    "ref": "2a4b8064-5fbc-4182-9278-da5db81bca87",
+                    "type": "short_text",
+                    "title": "Cuál es la altura del edificio?",
+                    "properties": {}
+                  },
+                  {
+                    "id": "9cVVHt3L5sgC",
+                    "ref": "7a29a931-da57-487c-8f17-ab1d7e8d454c",
+                    "type": "short_text",
+                    "title": "Fachadas a relevar",
+                    "properties": {}
+                  },
+                  {
+                    "id": "jhSmig2APLaS",
+                    "ref": "a5f82292-0a0a-4b18-80c4-f15805c798cb",
+                    "type": "multiple_choice",
+                    "title": "Es un edificio con fachada histórica?",
+                    "properties": {},
+                    "choices": [
+                      {
+                        "id": "peFTqiQv0G3j",
+                        "ref": "edde1d2d-97a9-427f-967b-b01d805cf09e",
+                        "label": "Si"
+                      },
+                      {
+                        "id": "5pSAd7YFBHcK",
+                        "ref": "6d83e43d-957f-4990-8742-8396510386a5",
+                        "label": "No"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "6cW1PMOU7i77",
+                    "ref": "e9210115-1f10-40ef-8585-da5655c7eca4",
+                    "type": "multiple_choice",
+                    "title": "Implementación de recursos y organización de obra",
+                    "properties": {},
+                    "choices": [
+                      {
+                        "id": "pgw0vBdcmMmK",
+                        "ref": "f8ca4ee5-7c15-4698-807a-dba44356e997",
+                        "label": "Si"
+                      },
+                      {
+                        "id": "rSXcI2nYoEEz",
+                        "ref": "c73843be-ac00-4fa9-b83d-0b01a90bb25d",
+                        "label": "No"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "cnrsZAMIjAJi",
+                    "ref": "ec58b27e-b428-48bf-9adc-2737e9f343ec",
+                    "type": "multiple_choice",
+                    "title": "Lugar de acopio materiales y herramientas - obrador",
+                    "properties": {},
+                    "choices": [
+                      {
+                        "id": "eVKU9egJBeIv",
+                        "ref": "2edad512-6d3c-4970-9495-975cbf801c80",
+                        "label": "Si"
+                      },
+                      {
+                        "id": "ObVnkR0semrD",
+                        "ref": "4dafa825-5b83-4679-ab33-995f331c1e47",
+                        "label": "No"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "CtHsckkG0v7r",
+                    "ref": "ed144785-cce1-4914-bca8-94060059207e",
+                    "type": "multiple_choice",
+                    "title": "1. Sectores a reparar",
+                    "properties": {},
+                    "allow_multiple_selections": true,
+                    "choices": [
+                      {
+                        "id": "JGk4QmOFOC75",
+                        "ref": "42c09dc7-9ece-427f-b038-a58fae7ca010",
+                        "label": "Muros y revestimientos exteriores"
+                      },
+                      {
+                        "id": "hsOSVEkkzCqR",
+                        "ref": "81fd3360-04e5-422b-a8e0-f7a6395a4ea3",
+                        "label": "Frentines de balcón"
+                      },
+                      {
+                        "id": "nsVcVhM52Uxl",
+                        "ref": "511aafc2-e3ef-4da0-a5b6-53d351136569",
+                        "label": "Barandas de balcones"
+                      },
+                      {
+                        "id": "mZzkWpECXPRI",
+                        "ref": "54875446-2c08-44f7-a385-93002872ea2c",
+                        "label": "Aberturas"
+                      },
+                      {
+                        "id": "iafuhLWuury5",
+                        "ref": "78f2e9b7-c86f-4489-993f-d9ff393c77b2",
+                        "label": "Cubiertas y techos"
+                      },
+                      {
+                        "id": "HD60XhsIrR2U",
+                        "ref": "dacdc128-1713-4d85-9d27-432a01a41430",
+                        "label": "Pisos y soldados"
+                      },
+                      {
+                        "id": "FE4XsuSDqq38",
+                        "ref": "d0a66ce6-6be7-4d43-996b-fdc57f6ee55d",
+                        "label": "Cielorrasos"
+                      },
+                      {
+                        "id": "foy5TDlKY6uf",
+                        "ref": "2897d136-e468-4c51-8f7c-bc05ad4abbda",
+                        "label": "Sellados"
+                      },
+                      {
+                        "id": "fBIsIKpHGO2g",
+                        "ref": "240f9bf1-e1bf-4c1b-8e47-25183585235d",
+                        "label": "Cateo"
+                      },
+                      {
+                        "id": "4lewrDr10p52",
+                        "ref": "a57b9dba-7856-4f8d-93ee-46134b990bbd",
+                        "label": "Otros"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "KBhSekoWWKgX",
+                    "ref": "3b1607e0-4750-47cf-8fdc-9696d409d983",
+                    "type": "number",
+                    "title": "Cuántos andamiajes tubulares se necesitan?_ _",
+                    "properties": {}
+                  },
+                  {
+                    "id": "0Ko35sK3CqIn",
+                    "ref": "ba326f97-d3c2-467f-aaf4-a19a0c1753dd",
+                    "type": "number",
+                    "title": "Cuántos balancines electromecánicos se necesitan?_ _",
+                    "properties": {}
+                  },
+                  {
+                    "id": "PmjEj2M7BF9C",
+                    "ref": "b7344edf-63c6-4791-b4d2-9e95a41947e5",
+                    "type": "short_text",
+                    "title": "1. Nombre de la fachada",
+                    "properties": {}
+                  },
+                  {
+                    "id": "YMP9siaHUyUy",
+                    "ref": "277987b2-ca94-4fe6-acde-35b213b33954",
+                    "type": "short_text",
+                    "title": "1. Largo de la fachada _(en metros, completar con números)_",
+                    "properties": {}
+                  },
+                  {
+                    "id": "tySHin2VDS7E",
+                    "ref": "4819b561-dbbe-4f47-8473-cd9910b7848d",
+                    "type": "short_text",
+                    "title": "1. Alto de la fachada_ (en metros, completar con números)_",
+                    "properties": {}
+                  },
+                  {
+                    "id": "KQQ989X4jPLG",
+                    "ref": "282bc22b-dcfd-46e0-9d6d-e0b9ad21207c",
+                    "type": "short_text",
+                    "title": "1. Largo de los frentines _(en metros, completar con números)_",
+                    "properties": {}
+                  },
+                  {
+                    "id": "xNgUKcLREiba",
+                    "ref": "4a659b9c-19a6-42e5-9bf6-fde62233f1f0",
+                    "type": "short_text",
+                    "title": "1. Alto de los frentines_ (en metros, completar con números)_",
+                    "properties": {}
+                  },
+                  {
+                    "id": "iLLUMREK3VUh",
+                    "ref": "0eeb0ef0-1a22-4723-a764-1752c007f310",
+                    "type": "number",
+                    "title": "1. Cantidad de frentines _(completar con números)_",
+                    "properties": {}
+                  },
+                  {
+                    "id": "cwleXiKCMO4r",
+                    "ref": "fecbe67d-d2d0-466f-824c-3cb890c99a6a",
+                    "type": "short_text",
+                    "title": "1. Ancho de las ventanas que dan al vacío _(en metros, completar con números)_",
+                    "properties": {}
+                  },
+                  {
+                    "id": "422J7gcN15q7",
+                    "ref": "e487ccd7-d4e0-4117-a4fd-0135d8f7c392",
+                    "type": "short_text",
+                    "title": "1. Alto de las ventanas que dan al vacío _(en metros, completar con números)_",
+                    "properties": {}
+                  },
+                  {
+                    "id": "0jJlA4qPYreR",
+                    "ref": "415c30bf-b4cc-4aed-ae50-d5fa21a1ed4c",
+                    "type": "number",
+                    "title": "1. Cantidad de ventanas que dan al vacío _(completar con números)_",
+                    "properties": {}
+                  },
+                  {
+                    "id": "ZZoNArtfWhv4",
+                    "ref": "9d1c1d09-4214-4cbc-9c20-dffca847f9e3",
+                    "type": "short_text",
+                    "title": "1. Ancho de las ventanas que dan al balcón _(en metros, completar con números)_",
+                    "properties": {}
+                  },
+                  {
+                    "id": "vVhv5lvwjngO",
+                    "ref": "649385c8-b6e0-4858-9ea6-78af095a259b",
+                    "type": "short_text",
+                    "title": "1. Alto de las ventanas que dan al balcón _(en metros, completar con números)_",
+                    "properties": {}
+                  },
+                  {
+                    "id": "WLwK4ruNVwlV",
+                    "ref": "93a0b764-11e9-4587-8053-6ab51a7d0628",
+                    "type": "number",
+                    "title": "1. Cantidad de ventanas que dan al balcón _(en unidades, completar con números)_",
+                    "properties": {}
+                  },
+                  {
+                    "id": "c8mEyXBROiPG",
+                    "ref": "b9cd56ca-0b28-43fe-9cc2-51ba09eeb799",
+                    "type": "multiple_choice",
+                    "title": "1. Se necesita limpiar la fachada?",
+                    "properties": {},
+                    "choices": [
+                      {
+                        "id": "mG9WsP22aN2H",
+                        "ref": "a41a7f5a-de66-4927-bcce-14e99c2669fc",
+                        "label": "Si"
+                      },
+                      {
+                        "id": "elxtxBoLjYJH",
+                        "ref": "f6afa996-7b85-4874-8fd8-d9f33f2215ea",
+                        "label": "No"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "TSjkIrEhBzdY",
+                    "ref": "447b535e-e00c-4529-a284-2900c80848ef",
+                    "type": "multiple_choice",
+                    "title": "1. Hay que reparar molduras?",
+                    "properties": {},
+                    "choices": [
+                      {
+                        "id": "ZioxM4yEsyTV",
+                        "ref": "d2bcedee-3bf2-4adc-afbd-b438acecc926",
+                        "label": "Si"
+                      },
+                      {
+                        "id": "aZVVQ6b7bEST",
+                        "ref": "28a5ee3d-4220-4a81-8aab-971b8b558a98",
+                        "label": "No"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "fGC2jUk185rL",
+                    "ref": "cfb61494-fc5c-43d6-87d9-04988051eaa5",
+                    "type": "number",
+                    "title": "1. Cuántas molduras hay que reparar?",
+                    "properties": {}
+                  },
+                  {
+                    "id": "74TAls9jBi1n",
+                    "ref": "95f60679-7752-422d-9683-85797e61c949",
+                    "type": "number",
+                    "title": "1. Cuántas reparaciones de revoque en fachada histórica hay que realizar?",
+                    "properties": {}
+                  },
+                  {
+                    "id": "CiiELGdvisxY",
+                    "ref": "a3f63bbe-69b4-4eec-b605-c9b376146a48",
+                    "type": "multiple_choice",
+                    "title": "Muro - Material",
+                    "properties": {},
+                    "choices": [
+                      {
+                        "id": "RaH7sJuxzgOo",
+                        "ref": "d24af3dc-1706-4c85-ba2a-92f7a88d9d25",
+                        "label": "Hormigón - Mampostería"
+                      },
+                      {
+                        "id": "foiB6qtS4S7A",
+                        "ref": "c0eadc5d-5f8d-48c5-aca1-e1071b06debc",
+                        "label": "Ladrillo - Tejuela de ladrillo"
+                      },
+                      {
+                        "id": "sBrrWrm4oldG",
+                        "ref": "e9906844-d85f-4632-a67c-5d2b07b38deb",
+                        "label": "Revestimiento plástico simil piedra"
+                      },
+                      {
+                        "id": "9YgALDtY0ATe",
+                        "ref": "180e16bd-4eec-4ab7-bb0b-1258b611cffc",
+                        "label": "Mármol - Granito"
+                      },
+                      {
+                        "id": "6Fc0ZcN2iOLD",
+                        "ref": "2c960ead-0996-4957-9119-2ded1b748752",
+                        "label": "Cerámica"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "89uKhcFRxqGn",
+                    "ref": "1d8b55ff-5506-464f-824d-6c33c90423cb",
+                    "type": "multiple_choice",
+                    "title": "Muro - Hay que realizar reparaciones de hormigón o mampostería?",
+                    "properties": {},
+                    "choices": [
+                      {
+                        "id": "094SBlMElsQk",
+                        "ref": "f37434a9-ad4f-4739-9ae9-07e6a71299b9",
+                        "label": "Si"
+                      },
+                      {
+                        "id": "k25OZE3TzJ2X",
+                        "ref": "c3d68eea-26b0-4155-9e45-469b0416f1ed",
+                        "label": "No"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "RCU0FLmctNzd",
+                    "ref": "d6712ad3-bbac-4cc2-b9f3-859ae988dd88",
+                    "type": "number",
+                    "title": "1. Muro - Cuántas reparaciones de hormigón hay que realizar?",
+                    "properties": {}
+                  },
+                  {
+                    "id": "FTOab8XJNt19",
+                    "ref": "2175cbdb-ecae-4551-b3f5-f80298396a62",
+                    "type": "multiple_choice",
+                    "title": "1. Muro - Se necesita sellado de grietas, rajaduras y fisuras? ",
+                    "properties": {},
+                    "choices": [
+                      {
+                        "id": "Qy0oxqgSVBnp",
+                        "ref": "234195fa-544f-4b62-95d2-8ad5f877b02c",
+                        "label": "Si"
+                      },
+                      {
+                        "id": "QrjoCzRERkFm",
+                        "ref": "bc050506-acfd-45b9-a820-c6aadaf9a26c",
+                        "label": "No"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "4juga5vfxQeI",
+                    "ref": "39e3be6c-b2df-440b-a684-d1783001b3ba",
+                    "type": "number",
+                    "title": "1. Muros- Cuántas grietas, rajaduras y fisuras hay que reparar?",
+                    "properties": {}
+                  },
+                  {
+                    "id": "aMsXTv843gOP",
+                    "ref": "ae3644b9-fa29-4791-8aa0-30a386890e68",
+                    "type": "multiple_choice",
+                    "title": "1. Muro - Aplicación de revestimiento renovador símil pétreo",
+                    "properties": {},
+                    "choices": [
+                      {
+                        "id": "rG7j9p1j1P3r",
+                        "ref": "6fa9efdb-d5e9-4f9b-b329-a78ee27c2b33",
+                        "label": "Si"
+                      },
+                      {
+                        "id": "q5MdAH3Ch1PY",
+                        "ref": "43ef05a2-d4eb-4bf0-b001-05e66c364f03",
+                        "label": "No"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "cBLYvKASSD6w",
+                    "ref": "9735fc98-b090-4089-a290-ea0a2c144f58",
+                    "type": "multiple_choice",
+                    "title": "1 Frentines - Material",
+                    "properties": {},
+                    "choices": [
+                      {
+                        "id": "ApnPrH4mJZc7",
+                        "ref": "8f43417a-9a57-4d97-be18-1b393ea1e86f",
+                        "label": "Hormigón - Mampostería"
+                      },
+                      {
+                        "id": "H6ghF8WDZrwZ",
+                        "ref": "baca0fac-e692-4e3e-8cbd-81af836aee6e",
+                        "label": "Ladrillo - Tejuela de ladrillo"
+                      },
+                      {
+                        "id": "Gr1ptNo3voNA",
+                        "ref": "c887adbe-73bb-406c-a989-acdeec7806ac",
+                        "label": "Revestimiento plástico simil piedra"
+                      },
+                      {
+                        "id": "2wDFWk74kq82",
+                        "ref": "b4fd2078-a726-4ad7-b0f7-74a7d083b58f",
+                        "label": "Mármol - Granito"
+                      },
+                      {
+                        "id": "6wdNREDTSsrI",
+                        "ref": "e6804264-5d9f-4ae9-a46c-210224c6d2f5",
+                        "label": "Cerámica"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "zmAv7D01DEk1",
+                    "ref": "fefae1ee-c647-4b75-8a9c-f9367d8d07df",
+                    "type": "multiple_choice",
+                    "title": "Frentines - Hay que realizar reparaciones de hormigón o mampostería?",
+                    "properties": {},
+                    "choices": [
+                      {
+                        "id": "dHiXcZh9dxtv",
+                        "ref": "ff9be960-e5bf-4717-9cff-81e18455282a",
+                        "label": "Si"
+                      },
+                      {
+                        "id": "j9SbwF5PEEf6",
+                        "ref": "8073bbdc-1d37-4916-81c1-b673f7bb159c",
+                        "label": "No"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "9tgBamZqndHm",
+                    "ref": "721f64f5-2b5b-4a8a-bfaa-708e8a726673",
+                    "type": "number",
+                    "title": "1. Frentines - Cuántas reparaciones de hormigón hay que realizar?",
+                    "properties": {}
+                  },
+                  {
+                    "id": "M32WEtA8CQdV",
+                    "ref": "af29c8f7-22f4-4adf-bd83-824cda5573e3",
+                    "type": "multiple_choice",
+                    "title": "1. Frentines - Se necesita sellado de grietas, rajaduras y fisuras? ",
+                    "properties": {},
+                    "choices": [
+                      {
+                        "id": "e2xB1XJe1209",
+                        "ref": "cfd9e8ae-ad29-4b7b-a5c7-c297fd98d8a0",
+                        "label": "Si"
+                      },
+                      {
+                        "id": "MGiHYBbMJHuw",
+                        "ref": "00c0c23b-e2fb-4448-8997-4a2bca9737df",
+                        "label": "No"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "uLAE7iddeVpC",
+                    "ref": "cc29a652-6e26-4aeb-a136-14488ae8d57f",
+                    "type": "number",
+                    "title": "1. Frentines - Cuántas grietas, rajaduras y fisuras hay que reparar?",
+                    "properties": {}
+                  },
+                  {
+                    "id": "cIVxmQTdJEQF",
+                    "ref": "7faeae55-64dc-4445-98ad-94bfa9868a79",
+                    "type": "multiple_choice",
+                    "title": "1. Frentines - Se necesita aplicar revestimiento de ladrillo (siliconado)",
+                    "properties": {},
+                    "choices": [
+                      {
+                        "id": "WSITfhkPIYao",
+                        "ref": "4251adc8-5abf-4d39-a4cc-b677cabcd03b",
+                        "label": "Si"
+                      },
+                      {
+                        "id": "hoNHPjylH9XS",
+                        "ref": "4e23a965-0def-440b-b69b-69f9881f0f7f",
+                        "label": "No"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "2Flqh1MCjkVv",
+                    "ref": "72759bb9-0cd0-4491-9acf-2c9f41bafe6f",
+                    "type": "multiple_choice",
+                    "title": "1.  Frentines - Se necesita recolocación de ladrillos? ",
+                    "properties": {},
+                    "choices": [
+                      {
+                        "id": "kCIM0PlMifqI",
+                        "ref": "e62a294e-ff21-4419-a605-b5b8334f78bc",
+                        "label": "Si"
+                      },
+                      {
+                        "id": "AcZczxpreOWY",
+                        "ref": "0439588c-ba7b-4838-a9b9-82e3f7deef06",
+                        "label": "No"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "mJIrhOx1GfoB",
+                    "ref": "acfb9e43-6adb-4b84-ab08-f7fe35276bd3",
+                    "type": "multiple_choice",
+                    "title": "1.  Frentines - Se necesita reparación en áreas de ladrillo visto/tejuelas? ",
+                    "properties": {},
+                    "choices": [
+                      {
+                        "id": "5zTRSFqIXDTQ",
+                        "ref": "699b4eb8-26ae-4b0e-81db-c1e72b539622",
+                        "label": "Si"
+                      },
+                      {
+                        "id": "LJpqjmuvrPgY",
+                        "ref": "c5f3167e-6744-4347-8d45-ec4cc7e528d1",
+                        "label": "No"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "M9tlkylNxJvy",
+                    "ref": "bd045b34-8fe7-4a46-a10b-9e7ff474bfb1",
+                    "type": "number",
+                    "title": "1. Frentines - Cuántos metros cuadrados en área de ladrillo visto/tejuelas hay que arreglar?",
+                    "properties": {}
+                  },
+                  {
+                    "id": "DMa919pV09Ke",
+                    "ref": "b07110f0-117a-41a5-92d1-bd23da652145",
+                    "type": "number",
+                    "title": "1. Frentines - Cuántos ladrillos hay que recolocar?",
+                    "properties": {}
+                  },
+                  {
+                    "id": "B0aebyb9xBZU",
+                    "ref": "412d314b-f364-4347-8b32-3f6b27ee6990",
+                    "type": "multiple_choice",
+                    "title": "Barandas de balcones - De qué material son?",
+                    "properties": {},
+                    "choices": [
+                      {
+                        "id": "4ggNnZvmOSUP",
+                        "ref": "da9ca98e-e669-4a14-976f-307c990d605d",
+                        "label": "Metálicas"
+                      },
+                      {
+                        "id": "edwjh89PmRrD",
+                        "ref": "5a7f978f-9346-434e-a303-1d626e873dea",
+                        "label": "Acero inoxidable"
+                      },
+                      {
+                        "id": "GddLYkmeyird",
+                        "ref": "e40b5940-235a-40fd-a6b9-f0694754b879",
+                        "label": "Aluminio pintado - anodizado"
+                      },
+                      {
+                        "id": "kNHqoZc0Gyzk",
+                        "ref": "559490f5-aa32-4a47-b62e-161be642e3c1",
+                        "label": "Hierro pintado - galvanizado"
+                      },
+                      {
+                        "id": "XLZuayfwgAKt",
+                        "ref": "1e1ec75e-ad77-4fea-b3b8-697da885bebe",
+                        "label": "Madera"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "oTE5AHO5mJIw",
+                    "ref": "1ca627c1-5459-4e23-8918-c637e75f638e",
+                    "type": "multiple_choice",
+                    "title": "Pasamanos de baranda de balcones - De qué material son?",
+                    "properties": {},
+                    "choices": [
+                      {
+                        "id": "l93f5J9SbbTb",
+                        "ref": "0f4a548e-5c57-4423-848f-b61e7515762b",
+                        "label": "Metálicos"
+                      },
+                      {
+                        "id": "QUigeoBAffzq",
+                        "ref": "414091c9-077b-4e8d-9bb0-4f8794964cd6",
+                        "label": "Acero inoxidable"
+                      },
+                      {
+                        "id": "e3HMkCTR2k8D",
+                        "ref": "10775971-efa8-465a-b49a-f51e2d8bbea0",
+                        "label": "Aluminio pintado"
+                      },
+                      {
+                        "id": "18kiwYY7A8VY",
+                        "ref": "50aaa4c1-68af-40bb-82ed-55c0fa0c5730",
+                        "label": "Madera"
+                      },
+                      {
+                        "id": "FlZkcI39VCBl",
+                        "ref": "38289594-b500-4eb8-a117-642d36822070",
+                        "label": "Hierro pintado"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "3mxm9QFXEHSx",
+                    "ref": "4498bd47-9ac5-44a3-8cbc-0882c23019b2",
+                    "type": "multiple_choice",
+                    "title": "Barandas de balcones - Tiene cerramiento? De qué material?",
+                    "properties": {},
+                    "choices": [
+                      {
+                        "id": "DmkAUoI5guc2",
+                        "ref": "ffee3e05-bb29-48f5-af17-489294a335c4",
+                        "label": "No tiene cerramiento"
+                      },
+                      {
+                        "id": "BgnZ9h9cVd8P",
+                        "ref": "367d20c3-6194-44fc-b561-a6b3ca48d8f1",
+                        "label": "Vidrio laminado o templado"
+                      },
+                      {
+                        "id": "Gv7jmPiYMhcI",
+                        "ref": "01261a31-4bb2-42e2-a892-ffd156c37cef",
+                        "label": "Policarbonato"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "110ivtb8MTn9",
+                    "ref": "73a64e0d-b9ef-45ed-9ab4-5eaed303e850",
+                    "type": "short_text",
+                    "title": "1. Barandas de balcones - Cuánto miden las barandas?",
+                    "properties": {}
+                  },
+                  {
+                    "id": "gEkrREH97eR5",
+                    "ref": "dcc63a80-f3fb-480f-b833-c5f97eedc948",
+                    "type": "number",
+                    "title": "1. Barandas de balcones - Cuántas barandas hay?",
+                    "properties": {}
+                  },
+                  {
+                    "id": "IMAwYNdM9Uhz",
+                    "ref": "071cb9b1-d5bf-4386-8421-26e7c3bdd9ef",
+                    "type": "multiple_choice",
+                    "title": "1. Hay que reemplazar los cerramientos? ",
+                    "properties": {},
+                    "choices": [
+                      {
+                        "id": "UzjatiDkdX1o",
+                        "ref": "4192d493-dc35-4d63-9879-a4af306dfd24",
+                        "label": "Si"
+                      },
+                      {
+                        "id": "v9ntsxqhVP0P",
+                        "ref": "ceee7fe2-9f34-4e67-8f29-5e736773033f",
+                        "label": "No"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "nBAThKDUSqJw",
+                    "ref": "2e692f25-2620-463a-933f-2218c916b85d",
+                    "type": "short_text",
+                    "title": "1. Alto de los cerramientos ",
+                    "properties": {}
+                  },
+                  {
+                    "id": "HYCDTAzFbSSF",
+                    "ref": "35062a39-fcef-47a7-804e-409de7140fdf",
+                    "type": "short_text",
+                    "title": "1. Ancho de los cerramientos ",
+                    "properties": {}
+                  },
+                  {
+                    "id": "XnlJWC1CXt8d",
+                    "ref": "eef7fc28-a388-493a-b2e5-3bf92f9cdef5",
+                    "type": "multiple_choice",
+                    "title": "Barandas de balcones - Hay que reemplazar las barandas de balcón?",
+                    "properties": {},
+                    "choices": [
+                      {
+                        "id": "f6dk4yoxp4C6",
+                        "ref": "8a74badf-82fc-459b-9fd8-bf2566fb14ad",
+                        "label": "Si"
+                      },
+                      {
+                        "id": "2pVDoUULvYJ4",
+                        "ref": "eaa133cb-45f7-4fc6-a243-499d82665c86",
+                        "label": "No"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "oomtPDmTtSxJ",
+                    "ref": "680f7f45-c7dc-4c52-9911-6befe76fcdcb",
+                    "type": "multiple_choice",
+                    "title": "Seleccionar material del marco",
+                    "properties": {},
+                    "choices": [
+                      {
+                        "id": "cFd0A1DsYI7e",
+                        "ref": "06200a91-0d74-4cc2-8074-ecd0ae623482",
+                        "label": "Aluminio anodizado o pintado"
+                      },
+                      {
+                        "id": "U67tQ7xnyGaa",
+                        "ref": "f353bcb6-63ae-4265-af97-528a2feb4235",
+                        "label": "Hierro"
+                      },
+                      {
+                        "id": "P1RvYdtjVjlu",
+                        "ref": "a71af6d2-5336-426b-a7d9-d905bd497aea",
+                        "label": "Madera"
+                      },
+                      {
+                        "id": "X8t9Ps1RCQdL",
+                        "ref": "1a1fbdb7-93bf-496b-9b1c-0820b93917dd",
+                        "label": "PVC"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "1gvMl2uWw1Eu",
+                    "ref": "7ee91d79-55bd-42d0-b9bc-83a0574ad30c",
+                    "type": "multiple_choice",
+                    "title": "Hay que reemplazar los vidrios?",
+                    "properties": {},
+                    "choices": [
+                      {
+                        "id": "a2oN3hFmTtQS",
+                        "ref": "af48ac2a-1b4c-4fa4-ab52-232ea6662dd4",
+                        "label": "Si"
+                      },
+                      {
+                        "id": "q7pmHO2xi8f6",
+                        "ref": "89aed56b-004b-4355-b779-b0265b726fe4",
+                        "label": "No"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "RfD34gN0vYf1",
+                    "ref": "d4563eb1-ddbd-44e9-8b13-7739bd61900f",
+                    "type": "number",
+                    "title": "1. Cuántos vidrios hay que reemplazar?",
+                    "properties": {}
+                  },
+                  {
+                    "id": "rE0f9zYDC8ou",
+                    "ref": "788fa09a-231e-41a3-b17f-d103f3ead076",
+                    "type": "short_text",
+                    "title": "1. Largo de los vidrios",
+                    "properties": {}
+                  },
+                  {
+                    "id": "jxhBZHTi8gGT",
+                    "ref": "2296a4d3-21ee-4d64-8a33-89cf09f706ad",
+                    "type": "short_text",
+                    "title": "1. Alto de los vidrios",
+                    "properties": {}
+                  },
+                  {
+                    "id": "y8bbp9l93GyC",
+                    "ref": "8a4b5c71-e0fb-4a57-9fe0-37f3419fc11a",
+                    "type": "multiple_choice",
+                    "title": "1. Hay que aplicar tratamiento anticorrosivo y pintura en marcos exteriores de aberturas que dan al vacío? (lo que se ve del exterior con la cortina baja) ",
+                    "properties": {},
+                    "choices": [
+                      {
+                        "id": "X5EElQoHf1tM",
+                        "ref": "a2d496b9-67c5-42b0-98f2-315d02cb13a0",
+                        "label": "Si"
+                      },
+                      {
+                        "id": "l0OrrxT0eUMO",
+                        "ref": "bfed8afe-1fe4-497a-a9ff-5d4feccfee56",
+                        "label": "No"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "Wmrja0GIWUtQ",
+                    "ref": "eae36b18-0e0b-42c5-87dc-f73461294da0",
+                    "type": "multiple_choice",
+                    "title": "1. Hay que aplicar re-barnizado o pintura de persianas_ _que dan al vacío?",
+                    "properties": {},
+                    "choices": [
+                      {
+                        "id": "t3quk1aEMAuM",
+                        "ref": "e546c2c4-db59-4678-baba-361009290a84",
+                        "label": "Si"
+                      },
+                      {
+                        "id": "GZ7nP9onSO17",
+                        "ref": "b0fc5772-9da3-4623-82b9-a608e2f7ba4c",
+                        "label": "No"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "H5AtUdWQXsau",
+                    "ref": "42389b57-f13c-4e72-a6bf-556ace41bd16",
+                    "type": "multiple_choice",
+                    "title": "1. Hay que aplicar re-barnizado o pintura de persianas que dan al balcón?",
+                    "properties": {},
+                    "choices": [
+                      {
+                        "id": "tiHmphksyGZm",
+                        "ref": "17ffa547-96a3-425c-8bef-77229cbc6784",
+                        "label": "Si"
+                      },
+                      {
+                        "id": "Qhz3TLUMMY4a",
+                        "ref": "954ea4f7-613f-4135-98b7-07d3088b5368",
+                        "label": "No"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "Rk9znlP3wxsp",
+                    "ref": "3e6828d0-41ab-4ba9-8a53-22663fc46328",
+                    "type": "multiple_choice",
+                    "title": "De qué material son?",
+                    "properties": {},
+                    "choices": [
+                      {
+                        "id": "KHE9RJb3T0Ow",
+                        "ref": "e9e780b7-dcaa-4b5e-ba74-3ae332bdaf87",
+                        "label": "Losa de hormigón con membrana asfáltica / líquida"
+                      },
+                      {
+                        "id": "NFaBzdqnZj44",
+                        "ref": "5fce15c8-b2d5-4926-9354-f9a4608e4e21",
+                        "label": "Placas cerámicas / de hormigón / asfálticas"
+                      },
+                      {
+                        "id": "rsKJpN7ynXO8",
+                        "ref": "ada8e32b-ca09-4c27-b859-e389dfbf7585",
+                        "label": "Chapa galvanizada / pintada / trapezoidal"
+                      },
+                      {
+                        "id": "FhNpGKDRXm4Q",
+                        "ref": "6ae2b112-8ee6-47da-a566-62a48b1ad390",
+                        "label": "Cubiertas verdes / terrazas ajardinadas"
+                      },
+                      {
+                        "id": "4QtcfSlViB5T",
+                        "ref": "2cbb6c88-0f96-417e-88ff-cf9342856cd9",
+                        "label": "Aislaciones: poliestireno expandido (EPS), poliuretano, lana de vidrio"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "T7qNZwgUyx6e",
+                    "ref": "f1ee5a5c-c15c-4310-98bb-7099d0a37a72",
+                    "type": "multiple_choice",
+                    "title": "Hay que realizar tratamiento de impermeabilización de cubiertas?",
+                    "properties": {},
+                    "choices": [
+                      {
+                        "id": "NTJJ9OiGOYe1",
+                        "ref": "b0330bb9-2e64-46fe-85a5-eea6a7ec4b45",
+                        "label": "Si"
+                      },
+                      {
+                        "id": "OVGvOoKoluso",
+                        "ref": "75e2aab1-0c4d-4fae-a2bb-4561f379d904",
+                        "label": "No"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "VdfQ4x9nxD52",
+                    "ref": "2bcb9db0-4de6-4fac-a1b3-a0815d146508",
+                    "type": "short_text",
+                    "title": "1. Largo de la cubierta o techo (Ingresar en metros, en números)",
+                    "properties": {}
+                  },
+                  {
+                    "id": "1ueYGWmsLCAL",
+                    "ref": "7e878b17-92c9-45b9-b41b-0e15962c8f15",
+                    "type": "short_text",
+                    "title": "1. Ancho de la cubierta o techo ",
+                    "properties": {}
+                  },
+                  {
+                    "id": "KyZ01OB1NgTa",
+                    "ref": "59a680c2-1251-400c-a078-d400e1e68cae",
+                    "type": "number",
+                    "title": "1. Cantidad de cubiertas o techos ",
+                    "properties": {}
+                  },
+                  {
+                    "id": "ymshpdv5rSvp",
+                    "ref": "0fab2788-7c31-4e24-9067-41bf962a700c",
+                    "type": "multiple_choice",
+                    "title": "Seleccionar material",
+                    "properties": {},
+                    "choices": [
+                      {
+                        "id": "9K1LL8EkazqJ",
+                        "ref": "b8af7834-77ca-4be1-a56e-6ccb72338b59",
+                        "label": "Cemento alisado"
+                      },
+                      {
+                        "id": "Vt2lr9r6AHfE",
+                        "ref": "0e520d66-8569-4c4c-8215-c41109d07b85",
+                        "label": "Baldosas calcáreas"
+                      },
+                      {
+                        "id": "P91jcs2pxPQ9",
+                        "ref": "4b9424cc-0987-4fe7-a45c-38f86bbb2d2d",
+                        "label": "Cerámica / porcelanato"
+                      },
+                      {
+                        "id": "Re9B3yHmom8k",
+                        "ref": "bcec47db-8037-4f69-9eac-4905de8abb75",
+                        "label": "Mármol / granito"
+                      },
+                      {
+                        "id": "X8AHYH21SfxD",
+                        "ref": "9a0684d9-3aae-4aa3-9071-b9b267b78cff",
+                        "label": "Piedra natural (pórfido, laja)"
+                      },
+                      {
+                        "id": "1J0riNF5MG9w",
+                        "ref": "c98e87a0-3ca9-400b-a17c-15f8aa940532",
+                        "label": "Madera (parquet, entablonado)"
+                      },
+                      {
+                        "id": "iiluh5TE5tXE",
+                        "ref": "daefc11e-f796-45f9-b860-a8e4122403c2",
+                        "label": "Vinílico / PVC"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "FBDmchv3aEhN",
+                    "ref": "a339d779-9da3-4432-af86-6a297c8256bc",
+                    "type": "short_text",
+                    "title": "Qué tipo de arreglo hay que realizar?",
+                    "properties": {}
+                  },
+                  {
+                    "id": "a9QKM7JupnUi",
+                    "ref": "af6e1501-c0f3-43cc-ba09-d9086b9f4ea4",
+                    "type": "short_text",
+                    "title": "1. Largo del piso",
+                    "properties": {}
+                  },
+                  {
+                    "id": "sdT7RGvuWhSJ",
+                    "ref": "27be443f-d120-4c6d-8439-a90c2fbfe4bd",
+                    "type": "short_text",
+                    "title": "1. Ancho del piso",
+                    "properties": {}
+                  },
+                  {
+                    "id": "UpVCd3S22sML",
+                    "ref": "c11a4a0b-c2b3-4aa3-890a-8ca1bc7632a4",
+                    "type": "multiple_choice",
+                    "title": "Seleccionar material",
+                    "properties": {},
+                    "choices": [
+                      {
+                        "id": "lppkwaP153zZ",
+                        "ref": "805bcf20-75a2-4896-a5e9-4f514dc569b4",
+                        "label": "Yeso aplicado - suspendido"
+                      },
+                      {
+                        "id": "oJ0dJLIzKBH7",
+                        "ref": "fc093d0d-43da-47ea-b5b5-8faeddeb6fe8",
+                        "label": "Placas de yeso (durlock)"
+                      },
+                      {
+                        "id": "ehE6uvuYxQfm",
+                        "ref": "ef3e92ec-94ed-4fda-b4e7-64caf34fe7ca",
+                        "label": "Madera"
+                      },
+                      {
+                        "id": "5MPPKp7Z74ox",
+                        "ref": "aa14f14f-07cf-4410-b9b4-3684f6e810b2",
+                        "label": "Metálico (rejilla - microperforado)"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "ZwQCdiBzCydy",
+                    "ref": "1dd4cdfe-8f0d-4cf3-a990-886dbee6297f",
+                    "type": "multiple_choice",
+                    "title": "Hay que aplicar impermeabilización?",
+                    "properties": {},
+                    "choices": [
+                      {
+                        "id": "GjAUBoRt4sGk",
+                        "ref": "d5bf50b0-328b-4aa7-82ef-12431b827279",
+                        "label": "Si"
+                      },
+                      {
+                        "id": "ZA8fNzGPrO5w",
+                        "ref": "e6c00807-e8ea-4fb3-ae57-911e6e65f2b7",
+                        "label": "No"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "fJbV4Gu6xxKp",
+                    "ref": "c695dd38-08c8-4ddd-9845-c27e2af8f46f",
+                    "type": "multiple_choice",
+                    "title": "Hay que reemplazar el cielorraso?",
+                    "properties": {},
+                    "choices": [
+                      {
+                        "id": "EWbmNw3tJsQO",
+                        "ref": "4b7d7a7e-7676-4913-bf78-81a1adf27575",
+                        "label": "No"
+                      },
+                      {
+                        "id": "F8GtHVz3b00T",
+                        "ref": "2c543d59-8fe2-4165-b3eb-ba9e4174b144",
+                        "label": "Si, todo"
+                      },
+                      {
+                        "id": "bL1MiVVGamAc",
+                        "ref": "2706fbd9-9dd0-4631-980e-9d4cd639a778",
+                        "label": "Si, por m2"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "Zhs0vhDZdoYT",
+                    "ref": "566fe5d0-b987-42f4-ab68-f38164f4acb9",
+                    "type": "short_text",
+                    "title": "1. Largo de los cielorrasos",
+                    "properties": {}
+                  },
+                  {
+                    "id": "HLvz5pGFlyxY",
+                    "ref": "b20267b1-9ef3-4c32-b949-db327c170476",
+                    "type": "short_text",
+                    "title": "1. Ancho de los cielorrasos",
+                    "properties": {}
+                  },
+                  {
+                    "id": "nICrl4i9jHV3",
+                    "ref": "70eb23b9-8470-44c8-81d6-4520c270931f",
+                    "type": "number",
+                    "title": "1. Cantidad de cielorrasos",
+                    "properties": {}
+                  },
+                  {
+                    "id": "Aq1G4B5Nlj5m",
+                    "ref": "496cf5e9-043e-440f-8ded-643f8343c0bb",
+                    "type": "short_text",
+                    "title": "1. Metros cuadrados de cielorrasos que hay que reemplazar",
+                    "properties": {}
+                  },
+                  {
+                    "id": "OI81lcL7OHvd",
+                    "ref": "c3a855ac-d661-4783-8bc5-b13537780566",
+                    "type": "short_text",
+                    "title": "1. Sellado de junta marco-muro _(en metros lineales, completar con números)_",
+                    "properties": {}
+                  },
+                  {
+                    "id": "2sALNHJ1TCpx",
+                    "ref": "82caac4d-2224-42f0-965e-b0cf40c47e39",
+                    "type": "short_text",
+                    "title": "1. Sellado de juntas entre placas _(en metros lineales, completar con números)_",
+                    "properties": {}
+                  },
+                  {
+                    "id": "xhiAolkjlskS",
+                    "ref": "2bcbf288-52de-4479-8562-ad65f02f4b1b",
+                    "type": "multiple_choice",
+                    "title": "1. Cateo del revestimiento",
+                    "properties": {},
+                    "choices": [
+                      {
+                        "id": "7VvPuQY2MG2F",
+                        "ref": "339e3afb-d029-4ef7-adee-9da601cfa968",
+                        "label": "Solo cateo"
+                      },
+                      {
+                        "id": "fpUQNkJxX1bH",
+                        "ref": "a0984ba3-13c9-4c76-830e-cbfdaa73cde3",
+                        "label": "Cateo y  retiro de partes flojas"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "CehEupZ6qWBT",
+                    "ref": "84a4df1f-e108-461b-afdd-fd5c66495233",
+                    "type": "short_text",
+                    "title": "1. Metros cuadrados de partes flojas a retirar",
+                    "properties": {}
+                  },
+                  {
+                    "id": "We9LaUi2Lnpq",
+                    "ref": "6c23a38f-0807-4a26-9cd0-e9133154dfd9",
+                    "type": "multiple_choice",
+                    "title": "Hay que remover vegetación invasiva?",
+                    "properties": {},
+                    "choices": [
+                      {
+                        "id": "tshn4BDnDhO8",
+                        "ref": "4e562b33-6451-42e6-8451-aff224ec11a3",
+                        "label": "Si"
+                      },
+                      {
+                        "id": "0pPqgm0FN4yB",
+                        "ref": "76c5ef52-27d0-494f-b568-8936f876134e",
+                        "label": "No"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "p4vfyd1qGWFe",
+                    "ref": "488a348a-1a84-4442-97b3-89a78830a501",
+                    "type": "multiple_choice",
+                    "title": "Hay que retirar tierra en cantero, reparacion e impermeabilización? (no se vuelve a colocar tierra o plantas)",
+                    "properties": {},
+                    "choices": [
+                      {
+                        "id": "PUS2Qlqah8W8",
+                        "ref": "3842b1fc-f0e9-4d2b-afec-bfe84597468b",
+                        "label": "Si"
+                      },
+                      {
+                        "id": "GhHA4hlcubF9",
+                        "ref": "80791ce5-2a43-4e9f-8059-d714d9072c6f",
+                        "label": "No"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "z3IJti9ZgN6L",
+                    "ref": "d81b5359-19e8-4c18-bd66-3afacfd5058f",
+                    "type": "multiple_choice",
+                    "title": "Hay que realizar emprolijado / reordenamiento de cables ",
+                    "properties": {},
+                    "choices": [
+                      {
+                        "id": "cIlzojoXtuvg",
+                        "ref": "f14223ed-6ef1-45d6-a784-3e19def142bb",
+                        "label": "Si"
+                      },
+                      {
+                        "id": "dIfYQcrXK5tA",
+                        "ref": "6910e30b-ddca-44ad-842d-12d442ae9fd2",
+                        "label": "No"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "3EYSDy0NVuMi",
+                    "ref": "2de0fad6-769f-40e5-8e5a-acb8cbcb386c",
+                    "type": "number",
+                    "title": "1. Cuánta vegetación invasiva hay que retirar?",
+                    "properties": {}
+                  },
+                  {
+                    "id": "hSXZZ47JT1Mo",
+                    "ref": "2550c947-ce9c-431c-91ea-056816c67d2b",
+                    "type": "number",
+                    "title": "1. Cuántos metros cúbicos de tierra hay que remover, para luego impermeabilizar cantero?",
+                    "properties": {}
+                  },
+                  {
+                    "id": "elT7f2pp5fUH",
+                    "ref": "4d37cfc3-c96f-48df-9fad-38665a20f751",
+                    "type": "number",
+                    "title": "1. Cuántos cables hay que emprolijar o remover?",
+                    "properties": {}
+                  },
+                  {
+                    "id": "wJ43lr4cRNfr",
+                    "ref": "cf082b5d-62c8-4c92-98fb-7116c2d237e7",
+                    "type": "short_text",
+                    "title": "Picado del revestimiento actual y ejecucion de revoque (en metros lineales, completar con números)",
+                    "properties": {}
+                  },
+                  {
+                    "id": "S8U3RCascHYq",
+                    "ref": "88967011-4ab2-42b7-b2ff-523429ceb1a1",
+                    "type": "short_text",
+                    "title": "Material del revestimiento actual",
+                    "properties": {}
+                  },
+                  {
+                    "id": "oiqp6dkwqa7k",
+                    "ref": "3ef34d05-79e5-4d40-b2d0-96e73b668de6",
+                    "type": "long_text",
+                    "title": "1. Comentarios finales",
+                    "properties": {}
+                  },
+                  {
+                    "id": "yNN3EbETom3R",
+                    "ref": "4daf1e71-5ea9-41a5-bf79-2eb640fe048a",
+                    "type": "short_text",
+                    "title": "Capataz - Puntero _(por cantidad de jornadas, completar con números)_",
+                    "properties": {}
+                  },
+                  {
+                    "id": "pfEYP82KRXmk",
+                    "ref": "1854683d-4408-438a-882a-55280319045f",
+                    "type": "short_text",
+                    "title": "Oficial - Balancinero -  Silletero_ (por cantidad de jornadas, completar con números)_",
+                    "properties": {}
+                  },
+                  {
+                    "id": "bycUwkUUR6gN",
+                    "ref": "2f76ae7d-db08-4819-8217-eda03062c930",
+                    "type": "short_text",
+                    "title": "Ayudante _(por cantidad de jornadas, completar con números)_",
+                    "properties": {}
+                  }
+                ],
+                "endings": [
+                  {
+                    "id": "PZx9iHkFsAJL",
+                    "ref": "3c0ea2c6-0072-496e-a49f-ab451907831e",
+                    "title": "Gracias por completar el relevamiento",
+                    "type": "thankyou_screen",
+                    "properties": {
+                      "description": "Recibirás una copia de las respuestas por correo junto con el link para subir las fotos.",
+                      "button_text": "again",
+                      "show_button": false,
+                      "share_icons": false,
+                      "button_mode": "default_redirect"
+                    }
+                  }
+                ],
+                "settings": {}
+              },
+              "answers": [
+                {
+                  "type": "date",
+                  "date": "2345-02-23",
+                  "field": {
+                    "id": "ZJG3Lyte9NK3",
+                    "type": "date",
+                    "ref": "95115bfb-9c32-4f7b-a104-993b22a72611"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "Larrea 864",
+                  "field": {
+                    "id": "PsY6Aam5uxvU",
+                    "type": "short_text",
+                    "ref": "55730eea-58b4-4f6b-acc1-100c0ad07932"
+                  }
+                },
+                {
+                  "type": "number",
+                  "number": 3,
+                  "field": {
+                    "id": "CKZ6Uj3ZmAe0",
+                    "type": "number",
+                    "ref": "b1b3552b-72d7-4a1d-a2ec-1f78a6326dcb"
+                  }
+                },
+                {
+                  "type": "number",
+                  "number": 24,
+                  "field": {
+                    "id": "tTMYA2izS4RU",
+                    "type": "number",
+                    "ref": "3022d084-c3bd-4d6b-93ca-29e4153148f0"
+                  }
+                },
+                {
+                  "type": "number",
+                  "number": 3,
+                  "field": {
+                    "id": "5r088S7Z2L6x",
+                    "type": "number",
+                    "ref": "247fb2f8-b10c-494d-a16a-92ea6762d654"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "45",
+                  "field": {
+                    "id": "uy0YTf3OG99m",
+                    "type": "short_text",
+                    "ref": "2a4b8064-5fbc-4182-9278-da5db81bca87"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "1",
+                  "field": {
+                    "id": "9cVVHt3L5sgC",
+                    "type": "short_text",
+                    "ref": "7a29a931-da57-487c-8f17-ab1d7e8d454c"
+                  }
+                },
+                {
+                  "type": "choice",
+                  "choice": {
+                    "id": "peFTqiQv0G3j",
+                    "label": "Si",
+                    "ref": "edde1d2d-97a9-427f-967b-b01d805cf09e"
+                  },
+                  "field": {
+                    "id": "jhSmig2APLaS",
+                    "type": "multiple_choice",
+                    "ref": "a5f82292-0a0a-4b18-80c4-f15805c798cb"
+                  }
+                },
+                {
+                  "type": "choice",
+                  "choice": {
+                    "id": "rSXcI2nYoEEz",
+                    "label": "No",
+                    "ref": "c73843be-ac00-4fa9-b83d-0b01a90bb25d"
+                  },
+                  "field": {
+                    "id": "6cW1PMOU7i77",
+                    "type": "multiple_choice",
+                    "ref": "e9210115-1f10-40ef-8585-da5655c7eca4"
+                  }
+                },
+                {
+                  "type": "choice",
+                  "choice": {
+                    "id": "ObVnkR0semrD",
+                    "label": "No",
+                    "ref": "4dafa825-5b83-4679-ab33-995f331c1e47"
+                  },
+                  "field": {
+                    "id": "cnrsZAMIjAJi",
+                    "type": "multiple_choice",
+                    "ref": "ec58b27e-b428-48bf-9adc-2737e9f343ec"
+                  }
+                },
+                {
+                  "type": "choices",
+                  "choices": {
+                    "ids": [
+                      "JGk4QmOFOC75",
+                      "hsOSVEkkzCqR",
+                      "nsVcVhM52Uxl",
+                      "mZzkWpECXPRI",
+                      "iafuhLWuury5",
+                      "HD60XhsIrR2U",
+                      "FE4XsuSDqq38",
+                      "foy5TDlKY6uf",
+                      "fBIsIKpHGO2g",
+                      "4lewrDr10p52"
+                    ],
+                    "labels": [
+                      "Muros y revestimientos exteriores",
+                      "Frentines de balcón",
+                      "Barandas de balcones",
+                      "Aberturas",
+                      "Cubiertas y techos",
+                      "Pisos y soldados",
+                      "Cielorrasos",
+                      "Sellados",
+                      "Cateo",
+                      "Otros"
+                    ],
+                    "refs": [
+                      "42c09dc7-9ece-427f-b038-a58fae7ca010",
+                      "81fd3360-04e5-422b-a8e0-f7a6395a4ea3",
+                      "511aafc2-e3ef-4da0-a5b6-53d351136569",
+                      "54875446-2c08-44f7-a385-93002872ea2c",
+                      "78f2e9b7-c86f-4489-993f-d9ff393c77b2",
+                      "dacdc128-1713-4d85-9d27-432a01a41430",
+                      "d0a66ce6-6be7-4d43-996b-fdc57f6ee55d",
+                      "2897d136-e468-4c51-8f7c-bc05ad4abbda",
+                      "240f9bf1-e1bf-4c1b-8e47-25183585235d",
+                      "a57b9dba-7856-4f8d-93ee-46134b990bbd"
+                    ]
+                  },
+                  "field": {
+                    "id": "CtHsckkG0v7r",
+                    "type": "multiple_choice",
+                    "ref": "ed144785-cce1-4914-bca8-94060059207e"
+                  }
+                },
+                {
+                  "type": "number",
+                  "number": 34,
+                  "field": {
+                    "id": "KBhSekoWWKgX",
+                    "type": "number",
+                    "ref": "3b1607e0-4750-47cf-8fdc-9696d409d983"
+                  }
+                },
+                {
+                  "type": "number",
+                  "number": 3,
+                  "field": {
+                    "id": "0Ko35sK3CqIn",
+                    "type": "number",
+                    "ref": "ba326f97-d3c2-467f-aaf4-a19a0c1753dd"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "Larrea",
+                  "field": {
+                    "id": "PmjEj2M7BF9C",
+                    "type": "short_text",
+                    "ref": "b7344edf-63c6-4791-b4d2-9e95a41947e5"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "23",
+                  "field": {
+                    "id": "YMP9siaHUyUy",
+                    "type": "short_text",
+                    "ref": "277987b2-ca94-4fe6-acde-35b213b33954"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "45",
+                  "field": {
+                    "id": "tySHin2VDS7E",
+                    "type": "short_text",
+                    "ref": "4819b561-dbbe-4f47-8473-cd9910b7848d"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "3",
+                  "field": {
+                    "id": "KQQ989X4jPLG",
+                    "type": "short_text",
+                    "ref": "282bc22b-dcfd-46e0-9d6d-e0b9ad21207c"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "1.4",
+                  "field": {
+                    "id": "xNgUKcLREiba",
+                    "type": "short_text",
+                    "ref": "4a659b9c-19a6-42e5-9bf6-fde62233f1f0"
+                  }
+                },
+                {
+                  "type": "number",
+                  "number": 34,
+                  "field": {
+                    "id": "iLLUMREK3VUh",
+                    "type": "number",
+                    "ref": "0eeb0ef0-1a22-4723-a764-1752c007f310"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "2",
+                  "field": {
+                    "id": "cwleXiKCMO4r",
+                    "type": "short_text",
+                    "ref": "fecbe67d-d2d0-466f-824c-3cb890c99a6a"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "2.5",
+                  "field": {
+                    "id": "422J7gcN15q7",
+                    "type": "short_text",
+                    "ref": "e487ccd7-d4e0-4117-a4fd-0135d8f7c392"
+                  }
+                },
+                {
+                  "type": "number",
+                  "number": 23,
+                  "field": {
+                    "id": "0jJlA4qPYreR",
+                    "type": "number",
+                    "ref": "415c30bf-b4cc-4aed-ae50-d5fa21a1ed4c"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "3",
+                  "field": {
+                    "id": "ZZoNArtfWhv4",
+                    "type": "short_text",
+                    "ref": "9d1c1d09-4214-4cbc-9c20-dffca847f9e3"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "2",
+                  "field": {
+                    "id": "vVhv5lvwjngO",
+                    "type": "short_text",
+                    "ref": "649385c8-b6e0-4858-9ea6-78af095a259b"
+                  }
+                },
+                {
+                  "type": "number",
+                  "number": 23,
+                  "field": {
+                    "id": "WLwK4ruNVwlV",
+                    "type": "number",
+                    "ref": "93a0b764-11e9-4587-8053-6ab51a7d0628"
+                  }
+                },
+                {
+                  "type": "choice",
+                  "choice": {
+                    "id": "mG9WsP22aN2H",
+                    "label": "Si",
+                    "ref": "a41a7f5a-de66-4927-bcce-14e99c2669fc"
+                  },
+                  "field": {
+                    "id": "c8mEyXBROiPG",
+                    "type": "multiple_choice",
+                    "ref": "b9cd56ca-0b28-43fe-9cc2-51ba09eeb799"
+                  }
+                },
+                {
+                  "type": "choice",
+                  "choice": {
+                    "id": "ZioxM4yEsyTV",
+                    "label": "Si",
+                    "ref": "d2bcedee-3bf2-4adc-afbd-b438acecc926"
+                  },
+                  "field": {
+                    "id": "TSjkIrEhBzdY",
+                    "type": "multiple_choice",
+                    "ref": "447b535e-e00c-4529-a284-2900c80848ef"
+                  }
+                },
+                {
+                  "type": "number",
+                  "number": 55,
+                  "field": {
+                    "id": "fGC2jUk185rL",
+                    "type": "number",
+                    "ref": "cfb61494-fc5c-43d6-87d9-04988051eaa5"
+                  }
+                },
+                {
+                  "type": "number",
+                  "number": 8,
+                  "field": {
+                    "id": "74TAls9jBi1n",
+                    "type": "number",
+                    "ref": "95f60679-7752-422d-9683-85797e61c949"
+                  }
+                },
+                {
+                  "type": "choice",
+                  "choice": {
+                    "id": "sBrrWrm4oldG",
+                    "label": "Revestimiento plástico simil piedra",
+                    "ref": "e9906844-d85f-4632-a67c-5d2b07b38deb"
+                  },
+                  "field": {
+                    "id": "CiiELGdvisxY",
+                    "type": "multiple_choice",
+                    "ref": "a3f63bbe-69b4-4eec-b605-c9b376146a48"
+                  }
+                },
+                {
+                  "type": "choice",
+                  "choice": {
+                    "id": "094SBlMElsQk",
+                    "label": "Si",
+                    "ref": "f37434a9-ad4f-4739-9ae9-07e6a71299b9"
+                  },
+                  "field": {
+                    "id": "89uKhcFRxqGn",
+                    "type": "multiple_choice",
+                    "ref": "1d8b55ff-5506-464f-824d-6c33c90423cb"
+                  }
+                },
+                {
+                  "type": "number",
+                  "number": 23,
+                  "field": {
+                    "id": "RCU0FLmctNzd",
+                    "type": "number",
+                    "ref": "d6712ad3-bbac-4cc2-b9f3-859ae988dd88"
+                  }
+                },
+                {
+                  "type": "choice",
+                  "choice": {
+                    "id": "Qy0oxqgSVBnp",
+                    "label": "Si",
+                    "ref": "234195fa-544f-4b62-95d2-8ad5f877b02c"
+                  },
+                  "field": {
+                    "id": "FTOab8XJNt19",
+                    "type": "multiple_choice",
+                    "ref": "2175cbdb-ecae-4551-b3f5-f80298396a62"
+                  }
+                },
+                {
+                  "type": "number",
+                  "number": 43,
+                  "field": {
+                    "id": "4juga5vfxQeI",
+                    "type": "number",
+                    "ref": "39e3be6c-b2df-440b-a684-d1783001b3ba"
+                  }
+                },
+                {
+                  "type": "choice",
+                  "choice": {
+                    "id": "rG7j9p1j1P3r",
+                    "label": "Si",
+                    "ref": "6fa9efdb-d5e9-4f9b-b329-a78ee27c2b33"
+                  },
+                  "field": {
+                    "id": "aMsXTv843gOP",
+                    "type": "multiple_choice",
+                    "ref": "ae3644b9-fa29-4791-8aa0-30a386890e68"
+                  }
+                },
+                {
+                  "type": "choice",
+                  "choice": {
+                    "id": "H6ghF8WDZrwZ",
+                    "label": "Ladrillo - Tejuela de ladrillo",
+                    "ref": "baca0fac-e692-4e3e-8cbd-81af836aee6e"
+                  },
+                  "field": {
+                    "id": "cBLYvKASSD6w",
+                    "type": "multiple_choice",
+                    "ref": "9735fc98-b090-4089-a290-ea0a2c144f58"
+                  }
+                },
+                {
+                  "type": "choice",
+                  "choice": {
+                    "id": "dHiXcZh9dxtv",
+                    "label": "Si",
+                    "ref": "ff9be960-e5bf-4717-9cff-81e18455282a"
+                  },
+                  "field": {
+                    "id": "zmAv7D01DEk1",
+                    "type": "multiple_choice",
+                    "ref": "fefae1ee-c647-4b75-8a9c-f9367d8d07df"
+                  }
+                },
+                {
+                  "type": "number",
+                  "number": 22,
+                  "field": {
+                    "id": "9tgBamZqndHm",
+                    "type": "number",
+                    "ref": "721f64f5-2b5b-4a8a-bfaa-708e8a726673"
+                  }
+                },
+                {
+                  "type": "choice",
+                  "choice": {
+                    "id": "e2xB1XJe1209",
+                    "label": "Si",
+                    "ref": "cfd9e8ae-ad29-4b7b-a5c7-c297fd98d8a0"
+                  },
+                  "field": {
+                    "id": "M32WEtA8CQdV",
+                    "type": "multiple_choice",
+                    "ref": "af29c8f7-22f4-4adf-bd83-824cda5573e3"
+                  }
+                },
+                {
+                  "type": "number",
+                  "number": 12,
+                  "field": {
+                    "id": "uLAE7iddeVpC",
+                    "type": "number",
+                    "ref": "cc29a652-6e26-4aeb-a136-14488ae8d57f"
+                  }
+                },
+                {
+                  "type": "choice",
+                  "choice": {
+                    "id": "WSITfhkPIYao",
+                    "label": "Si",
+                    "ref": "4251adc8-5abf-4d39-a4cc-b677cabcd03b"
+                  },
+                  "field": {
+                    "id": "cIVxmQTdJEQF",
+                    "type": "multiple_choice",
+                    "ref": "7faeae55-64dc-4445-98ad-94bfa9868a79"
+                  }
+                },
+                {
+                  "type": "choice",
+                  "choice": {
+                    "id": "kCIM0PlMifqI",
+                    "label": "Si",
+                    "ref": "e62a294e-ff21-4419-a605-b5b8334f78bc"
+                  },
+                  "field": {
+                    "id": "2Flqh1MCjkVv",
+                    "type": "multiple_choice",
+                    "ref": "72759bb9-0cd0-4491-9acf-2c9f41bafe6f"
+                  }
+                },
+                {
+                  "type": "choice",
+                  "choice": {
+                    "id": "5zTRSFqIXDTQ",
+                    "label": "Si",
+                    "ref": "699b4eb8-26ae-4b0e-81db-c1e72b539622"
+                  },
+                  "field": {
+                    "id": "mJIrhOx1GfoB",
+                    "type": "multiple_choice",
+                    "ref": "acfb9e43-6adb-4b84-ab08-f7fe35276bd3"
+                  }
+                },
+                {
+                  "type": "number",
+                  "number": 12,
+                  "field": {
+                    "id": "M9tlkylNxJvy",
+                    "type": "number",
+                    "ref": "bd045b34-8fe7-4a46-a10b-9e7ff474bfb1"
+                  }
+                },
+                {
+                  "type": "number",
+                  "number": 9,
+                  "field": {
+                    "id": "DMa919pV09Ke",
+                    "type": "number",
+                    "ref": "b07110f0-117a-41a5-92d1-bd23da652145"
+                  }
+                },
+                {
+                  "type": "choice",
+                  "choice": {
+                    "id": "kNHqoZc0Gyzk",
+                    "label": "Hierro pintado - galvanizado",
+                    "ref": "559490f5-aa32-4a47-b62e-161be642e3c1"
+                  },
+                  "field": {
+                    "id": "B0aebyb9xBZU",
+                    "type": "multiple_choice",
+                    "ref": "412d314b-f364-4347-8b32-3f6b27ee6990"
+                  }
+                },
+                {
+                  "type": "choice",
+                  "choice": {
+                    "id": "l93f5J9SbbTb",
+                    "label": "Metálicos",
+                    "ref": "0f4a548e-5c57-4423-848f-b61e7515762b"
+                  },
+                  "field": {
+                    "id": "oTE5AHO5mJIw",
+                    "type": "multiple_choice",
+                    "ref": "1ca627c1-5459-4e23-8918-c637e75f638e"
+                  }
+                },
+                {
+                  "type": "choice",
+                  "choice": {
+                    "id": "BgnZ9h9cVd8P",
+                    "label": "Vidrio laminado o templado",
+                    "ref": "367d20c3-6194-44fc-b561-a6b3ca48d8f1"
+                  },
+                  "field": {
+                    "id": "3mxm9QFXEHSx",
+                    "type": "multiple_choice",
+                    "ref": "4498bd47-9ac5-44a3-8cbc-0882c23019b2"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "5",
+                  "field": {
+                    "id": "110ivtb8MTn9",
+                    "type": "short_text",
+                    "ref": "73a64e0d-b9ef-45ed-9ab4-5eaed303e850"
+                  }
+                },
+                {
+                  "type": "number",
+                  "number": 23,
+                  "field": {
+                    "id": "gEkrREH97eR5",
+                    "type": "number",
+                    "ref": "dcc63a80-f3fb-480f-b833-c5f97eedc948"
+                  }
+                },
+                {
+                  "type": "choice",
+                  "choice": {
+                    "id": "UzjatiDkdX1o",
+                    "label": "Si",
+                    "ref": "4192d493-dc35-4d63-9879-a4af306dfd24"
+                  },
+                  "field": {
+                    "id": "IMAwYNdM9Uhz",
+                    "type": "multiple_choice",
+                    "ref": "071cb9b1-d5bf-4386-8421-26e7c3bdd9ef"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "22",
+                  "field": {
+                    "id": "nBAThKDUSqJw",
+                    "type": "short_text",
+                    "ref": "2e692f25-2620-463a-933f-2218c916b85d"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "2",
+                  "field": {
+                    "id": "HYCDTAzFbSSF",
+                    "type": "short_text",
+                    "ref": "35062a39-fcef-47a7-804e-409de7140fdf"
+                  }
+                },
+                {
+                  "type": "choice",
+                  "choice": {
+                    "id": "2pVDoUULvYJ4",
+                    "label": "No",
+                    "ref": "eaa133cb-45f7-4fc6-a243-499d82665c86"
+                  },
+                  "field": {
+                    "id": "XnlJWC1CXt8d",
+                    "type": "multiple_choice",
+                    "ref": "eef7fc28-a388-493a-b2e5-3bf92f9cdef5"
+                  }
+                },
+                {
+                  "type": "choice",
+                  "choice": {
+                    "id": "U67tQ7xnyGaa",
+                    "label": "Hierro",
+                    "ref": "f353bcb6-63ae-4265-af97-528a2feb4235"
+                  },
+                  "field": {
+                    "id": "oomtPDmTtSxJ",
+                    "type": "multiple_choice",
+                    "ref": "680f7f45-c7dc-4c52-9911-6befe76fcdcb"
+                  }
+                },
+                {
+                  "type": "choice",
+                  "choice": {
+                    "id": "a2oN3hFmTtQS",
+                    "label": "Si",
+                    "ref": "af48ac2a-1b4c-4fa4-ab52-232ea6662dd4"
+                  },
+                  "field": {
+                    "id": "1gvMl2uWw1Eu",
+                    "type": "multiple_choice",
+                    "ref": "7ee91d79-55bd-42d0-b9bc-83a0574ad30c"
+                  }
+                },
+                {
+                  "type": "number",
+                  "number": 23,
+                  "field": {
+                    "id": "RfD34gN0vYf1",
+                    "type": "number",
+                    "ref": "d4563eb1-ddbd-44e9-8b13-7739bd61900f"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "4",
+                  "field": {
+                    "id": "rE0f9zYDC8ou",
+                    "type": "short_text",
+                    "ref": "788fa09a-231e-41a3-b17f-d103f3ead076"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "2",
+                  "field": {
+                    "id": "jxhBZHTi8gGT",
+                    "type": "short_text",
+                    "ref": "2296a4d3-21ee-4d64-8a33-89cf09f706ad"
+                  }
+                },
+                {
+                  "type": "choice",
+                  "choice": {
+                    "id": "X5EElQoHf1tM",
+                    "label": "Si",
+                    "ref": "a2d496b9-67c5-42b0-98f2-315d02cb13a0"
+                  },
+                  "field": {
+                    "id": "y8bbp9l93GyC",
+                    "type": "multiple_choice",
+                    "ref": "8a4b5c71-e0fb-4a57-9fe0-37f3419fc11a"
+                  }
+                },
+                {
+                  "type": "choice",
+                  "choice": {
+                    "id": "t3quk1aEMAuM",
+                    "label": "Si",
+                    "ref": "e546c2c4-db59-4678-baba-361009290a84"
+                  },
+                  "field": {
+                    "id": "Wmrja0GIWUtQ",
+                    "type": "multiple_choice",
+                    "ref": "eae36b18-0e0b-42c5-87dc-f73461294da0"
+                  }
+                },
+                {
+                  "type": "choice",
+                  "choice": {
+                    "id": "tiHmphksyGZm",
+                    "label": "Si",
+                    "ref": "17ffa547-96a3-425c-8bef-77229cbc6784"
+                  },
+                  "field": {
+                    "id": "H5AtUdWQXsau",
+                    "type": "multiple_choice",
+                    "ref": "42389b57-f13c-4e72-a6bf-556ace41bd16"
+                  }
+                },
+                {
+                  "type": "choice",
+                  "choice": {
+                    "id": "rsKJpN7ynXO8",
+                    "label": "Chapa galvanizada / pintada / trapezoidal",
+                    "ref": "ada8e32b-ca09-4c27-b859-e389dfbf7585"
+                  },
+                  "field": {
+                    "id": "Rk9znlP3wxsp",
+                    "type": "multiple_choice",
+                    "ref": "3e6828d0-41ab-4ba9-8a53-22663fc46328"
+                  }
+                },
+                {
+                  "type": "choice",
+                  "choice": {
+                    "id": "NTJJ9OiGOYe1",
+                    "label": "Si",
+                    "ref": "b0330bb9-2e64-46fe-85a5-eea6a7ec4b45"
+                  },
+                  "field": {
+                    "id": "T7qNZwgUyx6e",
+                    "type": "multiple_choice",
+                    "ref": "f1ee5a5c-c15c-4310-98bb-7099d0a37a72"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "21",
+                  "field": {
+                    "id": "VdfQ4x9nxD52",
+                    "type": "short_text",
+                    "ref": "2bcb9db0-4de6-4fac-a1b3-a0815d146508"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "9",
+                  "field": {
+                    "id": "1ueYGWmsLCAL",
+                    "type": "short_text",
+                    "ref": "7e878b17-92c9-45b9-b41b-0e15962c8f15"
+                  }
+                },
+                {
+                  "type": "number",
+                  "number": 23,
+                  "field": {
+                    "id": "KyZ01OB1NgTa",
+                    "type": "number",
+                    "ref": "59a680c2-1251-400c-a078-d400e1e68cae"
+                  }
+                },
+                {
+                  "type": "choice",
+                  "choice": {
+                    "id": "X8AHYH21SfxD",
+                    "label": "Piedra natural (pórfido, laja)",
+                    "ref": "9a0684d9-3aae-4aa3-9071-b9b267b78cff"
+                  },
+                  "field": {
+                    "id": "ymshpdv5rSvp",
+                    "type": "multiple_choice",
+                    "ref": "0fab2788-7c31-4e24-9067-41bf962a700c"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "Impermeabilización",
+                  "field": {
+                    "id": "FBDmchv3aEhN",
+                    "type": "short_text",
+                    "ref": "a339d779-9da3-4432-af86-6a297c8256bc"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "21",
+                  "field": {
+                    "id": "a9QKM7JupnUi",
+                    "type": "short_text",
+                    "ref": "af6e1501-c0f3-43cc-ba09-d9086b9f4ea4"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "32",
+                  "field": {
+                    "id": "sdT7RGvuWhSJ",
+                    "type": "short_text",
+                    "ref": "27be443f-d120-4c6d-8439-a90c2fbfe4bd"
+                  }
+                },
+                {
+                  "type": "choice",
+                  "choice": {
+                    "id": "oJ0dJLIzKBH7",
+                    "label": "Placas de yeso (durlock)",
+                    "ref": "fc093d0d-43da-47ea-b5b5-8faeddeb6fe8"
+                  },
+                  "field": {
+                    "id": "UpVCd3S22sML",
+                    "type": "multiple_choice",
+                    "ref": "c11a4a0b-c2b3-4aa3-890a-8ca1bc7632a4"
+                  }
+                },
+                {
+                  "type": "choice",
+                  "choice": {
+                    "id": "GjAUBoRt4sGk",
+                    "label": "Si",
+                    "ref": "d5bf50b0-328b-4aa7-82ef-12431b827279"
+                  },
+                  "field": {
+                    "id": "ZwQCdiBzCydy",
+                    "type": "multiple_choice",
+                    "ref": "1dd4cdfe-8f0d-4cf3-a990-886dbee6297f"
+                  }
+                },
+                {
+                  "type": "choice",
+                  "choice": {
+                    "id": "bL1MiVVGamAc",
+                    "label": "Si, por m2",
+                    "ref": "2706fbd9-9dd0-4631-980e-9d4cd639a778"
+                  },
+                  "field": {
+                    "id": "fJbV4Gu6xxKp",
+                    "type": "multiple_choice",
+                    "ref": "c695dd38-08c8-4ddd-9845-c27e2af8f46f"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "21",
+                  "field": {
+                    "id": "Zhs0vhDZdoYT",
+                    "type": "short_text",
+                    "ref": "566fe5d0-b987-42f4-ab68-f38164f4acb9"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "45",
+                  "field": {
+                    "id": "HLvz5pGFlyxY",
+                    "type": "short_text",
+                    "ref": "b20267b1-9ef3-4c32-b949-db327c170476"
+                  }
+                },
+                {
+                  "type": "number",
+                  "number": 34,
+                  "field": {
+                    "id": "nICrl4i9jHV3",
+                    "type": "number",
+                    "ref": "70eb23b9-8470-44c8-81d6-4520c270931f"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "14",
+                  "field": {
+                    "id": "Aq1G4B5Nlj5m",
+                    "type": "short_text",
+                    "ref": "496cf5e9-043e-440f-8ded-643f8343c0bb"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "66",
+                  "field": {
+                    "id": "OI81lcL7OHvd",
+                    "type": "short_text",
+                    "ref": "c3a855ac-d661-4783-8bc5-b13537780566"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "4",
+                  "field": {
+                    "id": "2sALNHJ1TCpx",
+                    "type": "short_text",
+                    "ref": "82caac4d-2224-42f0-965e-b0cf40c47e39"
+                  }
+                },
+                {
+                  "type": "choice",
+                  "choice": {
+                    "id": "7VvPuQY2MG2F",
+                    "label": "Solo cateo",
+                    "ref": "339e3afb-d029-4ef7-adee-9da601cfa968"
+                  },
+                  "field": {
+                    "id": "xhiAolkjlskS",
+                    "type": "multiple_choice",
+                    "ref": "2bcbf288-52de-4479-8562-ad65f02f4b1b"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "32",
+                  "field": {
+                    "id": "CehEupZ6qWBT",
+                    "type": "short_text",
+                    "ref": "84a4df1f-e108-461b-afdd-fd5c66495233"
+                  }
+                },
+                {
+                  "type": "choice",
+                  "choice": {
+                    "id": "tshn4BDnDhO8",
+                    "label": "Si",
+                    "ref": "4e562b33-6451-42e6-8451-aff224ec11a3"
+                  },
+                  "field": {
+                    "id": "We9LaUi2Lnpq",
+                    "type": "multiple_choice",
+                    "ref": "6c23a38f-0807-4a26-9cd0-e9133154dfd9"
+                  }
+                },
+                {
+                  "type": "choice",
+                  "choice": {
+                    "id": "PUS2Qlqah8W8",
+                    "label": "Si",
+                    "ref": "3842b1fc-f0e9-4d2b-afec-bfe84597468b"
+                  },
+                  "field": {
+                    "id": "p4vfyd1qGWFe",
+                    "type": "multiple_choice",
+                    "ref": "488a348a-1a84-4442-97b3-89a78830a501"
+                  }
+                },
+                {
+                  "type": "choice",
+                  "choice": {
+                    "id": "cIlzojoXtuvg",
+                    "label": "Si",
+                    "ref": "f14223ed-6ef1-45d6-a784-3e19def142bb"
+                  },
+                  "field": {
+                    "id": "z3IJti9ZgN6L",
+                    "type": "multiple_choice",
+                    "ref": "d81b5359-19e8-4c18-bd66-3afacfd5058f"
+                  }
+                },
+                {
+                  "type": "number",
+                  "number": 17,
+                  "field": {
+                    "id": "3EYSDy0NVuMi",
+                    "type": "number",
+                    "ref": "2de0fad6-769f-40e5-8e5a-acb8cbcb386c"
+                  }
+                },
+                {
+                  "type": "number",
+                  "number": 16,
+                  "field": {
+                    "id": "hSXZZ47JT1Mo",
+                    "type": "number",
+                    "ref": "2550c947-ce9c-431c-91ea-056816c67d2b"
+                  }
+                },
+                {
+                  "type": "number",
+                  "number": 15,
+                  "field": {
+                    "id": "elT7f2pp5fUH",
+                    "type": "number",
+                    "ref": "4d37cfc3-c96f-48df-9fad-38665a20f751"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "0",
+                  "field": {
+                    "id": "wJ43lr4cRNfr",
+                    "type": "short_text",
+                    "ref": "cf082b5d-62c8-4c92-98fb-7116c2d237e7"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "0",
+                  "field": {
+                    "id": "S8U3RCascHYq",
+                    "type": "short_text",
+                    "ref": "88967011-4ab2-42b7-b2ff-523429ceb1a1"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "Nada",
+                  "field": {
+                    "id": "oiqp6dkwqa7k",
+                    "type": "long_text",
+                    "ref": "3ef34d05-79e5-4d40-b2d0-96e73b668de6"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "8",
+                  "field": {
+                    "id": "yNN3EbETom3R",
+                    "type": "short_text",
+                    "ref": "4daf1e71-5ea9-41a5-bf79-2eb640fe048a"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "2",
+                  "field": {
+                    "id": "pfEYP82KRXmk",
+                    "type": "short_text",
+                    "ref": "1854683d-4408-438a-882a-55280319045f"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "15",
+                  "field": {
+                    "id": "bycUwkUUR6gN",
+                    "type": "short_text",
+                    "ref": "2f76ae7d-db08-4819-8217-eda03062c930"
+                  }
+                }
+              ],
+              "ending": {
+                "id": "PZx9iHkFsAJL",
+                "ref": "3c0ea2c6-0072-496e-a49f-ab451907831e"
+              }
+            }
+          },
+          "webhookUrl": "https://archytasai.app.n8n.cloud/webhook/fc3c0fd8-9c0e-44f5-873e-d3004ee4950d",
+          "executionMode": "production"
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Parseo",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Leer Planilla",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parseo": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer Planilla": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "1df0cb27-b1ac-46f0-b5ce-241858025df4",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "8a25aa793e84e2ee2dfd1c8ab68f8274534ef8f5b1cc869178b1ea14355f3d68"
+  },
+  "id": "mQuxZfv9e2AaeO2d",
+  "tags": []
+}

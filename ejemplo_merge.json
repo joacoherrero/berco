@@ -1,0 +1,1274 @@
+[
+  {
+    "cleaned": {
+      "fecha_del_relevamiento": "2345-02-23",
+      "direccion_de_la_propiedad_relevada": "Larrea 864",
+      "id_numerico_de_la_propiedad": 3,
+      "cuantos_pisos_tiene_el_edificio": 24,
+      "cual_es_la_altura_de_los_pisos": 3,
+      "cual_es_la_altura_del_edificio": "45",
+      "fachadas_a_relevar": "1",
+      "es_un_edificio_con_fachada_historica": [
+        "Si"
+      ],
+      "implementacion_de_recursos_y_organizacion_de_obra": [
+        "No"
+      ],
+      "lugar_de_acopio_materiales_y_herramientas_obrador": [
+        "No"
+      ],
+      "fachada_1_sectores_a_reparar": [
+        "Muros y revestimientos exteriores",
+        "Frentines de balcón",
+        "Barandas de balcones",
+        "Aberturas",
+        "Cubiertas y techos",
+        "Pisos y soldados",
+        "Cielorrasos",
+        "Sellados",
+        "Cateo",
+        "Otros"
+      ],
+      "cuantos_andamiajes_tubulares_se_necesitan": 34,
+      "cuantos_balancines_electromecanicos_se_necesitan": 3,
+      "fachada_1_nombre_de_la_fachada": "Larrea",
+      "fachada_1_largo_de_la_fachada_en_metros_completar_con_numeros": "23",
+      "fachada_1_alto_de_la_fachada_en_metros_completar_con_numeros": "45",
+      "fachada_1_largo_de_los_frentines_en_metros_completar_con_numeros": "3",
+      "fachada_1_alto_de_los_frentines_en_metros_completar_con_numeros": "1.4",
+      "fachada_1_cantidad_de_frentines_completar_con_numeros": 34,
+      "fachada_1_ancho_de_las_ventanas_que_dan_al_vacio_en_metros_completar_con_numeros": "2",
+      "fachada_1_alto_de_las_ventanas_que_dan_al_vacio_en_metros_completar_con_numeros": "2.5",
+      "fachada_1_cantidad_de_ventanas_que_dan_al_vacio_completar_con_numeros": 23,
+      "fachada_1_ancho_de_las_ventanas_que_dan_al_balcon_en_metros_completar_con_numeros": "3",
+      "fachada_1_alto_de_las_ventanas_que_dan_al_balcon_en_metros_completar_con_numeros": "2",
+      "fachada_1_cantidad_de_ventanas_que_dan_al_balcon_en_unidades_completar_con_numeros": 23,
+      "fachada_1_se_necesita_limpiar_la_fachada": [
+        "Si"
+      ],
+      "fachada_1_hay_que_reparar_molduras": [
+        "Si"
+      ],
+      "fachada_1_cuantas_molduras_hay_que_reparar": 55,
+      "fachada_1_cuantas_reparaciones_de_revoque_en_fachada_historica_hay_que_realizar": 8,
+      "muro_material": [
+        "Revestimiento plástico simil piedra"
+      ],
+      "muro_hay_que_realizar_reparaciones_de_hormigon_o_mamposteria": [
+        "Si"
+      ],
+      "fachada_1_muro_cuantas_reparaciones_de_hormigon_hay_que_realizar": 23,
+      "fachada_1_muro_se_necesita_sellado_de_grietas_rajaduras_y_fisuras": [
+        "Si"
+      ],
+      "fachada_1_muros_cuantas_grietas_rajaduras_y_fisuras_hay_que_reparar": 43,
+      "fachada_1_muro_aplicacion_de_revestimiento_renovador_simil_petreo": [
+        "Si"
+      ],
+      "1_frentines_material": [
+        "Ladrillo - Tejuela de ladrillo"
+      ],
+      "frentines_hay_que_realizar_reparaciones_de_hormigon_o_mamposteria": [
+        "Si"
+      ],
+      "fachada_1_frentines_cuantas_reparaciones_de_hormigon_hay_que_realizar": 22,
+      "fachada_1_frentines_se_necesita_sellado_de_grietas_rajaduras_y_fisuras": [
+        "Si"
+      ],
+      "fachada_1_frentines_cuantas_grietas_rajaduras_y_fisuras_hay_que_reparar": 12,
+      "fachada_1_frentines_se_necesita_aplicar_revestimiento_de_ladrillo_siliconado": [
+        "Si"
+      ],
+      "fachada_1_frentines_se_necesita_recolocacion_de_ladrillos": [
+        "Si"
+      ],
+      "fachada_1_frentines_se_necesita_reparacion_en_areas_de_ladrillo_visto_tejuelas": [
+        "Si"
+      ],
+      "fachada_1_frentines_cuantos_metros_cuadrados_en_area_de_ladrillo_visto_tejuelas_hay_que_arreglar": 12,
+      "fachada_1_frentines_cuantos_ladrillos_hay_que_recolocar": 9,
+      "barandas_de_balcones_de_que_material_son": [
+        "Hierro pintado - galvanizado"
+      ],
+      "pasamanos_de_baranda_de_balcones_de_que_material_son": [
+        "Metálicos"
+      ],
+      "barandas_de_balcones_tiene_cerramiento_de_que_material": [
+        "Vidrio laminado o templado"
+      ],
+      "fachada_1_barandas_de_balcones_cuanto_miden_las_barandas": "5",
+      "fachada_1_barandas_de_balcones_cuantas_barandas_hay": 23,
+      "fachada_1_hay_que_reemplazar_los_cerramientos": [
+        "Si"
+      ],
+      "fachada_1_alto_de_los_cerramientos": "22",
+      "fachada_1_ancho_de_los_cerramientos": "2",
+      "barandas_de_balcones_hay_que_reemplazar_las_barandas_de_balcon": [
+        "No"
+      ],
+      "seleccionar_material_del_marco": [
+        "Hierro"
+      ],
+      "hay_que_reemplazar_los_vidrios": [
+        "Si"
+      ],
+      "fachada_1_cuantos_vidrios_hay_que_reemplazar": 23,
+      "fachada_1_largo_de_los_vidrios": "4",
+      "fachada_1_alto_de_los_vidrios": "2",
+      "fachada_1_hay_que_aplicar_tratamiento_anticorrosivo_y_pintura_en_marcos_exteriores_de_aberturas_que_dan_al_vacio_lo_que_se_ve_del_exterior_con_la_cortina_baja": [
+        "Si"
+      ],
+      "fachada_1_hay_que_aplicar_re_barnizado_o_pintura_de_persianas_que_dan_al_vacio": [
+        "Si"
+      ],
+      "fachada_1_hay_que_aplicar_re_barnizado_o_pintura_de_persianas_que_dan_al_balcon": [
+        "Si"
+      ],
+      "de_que_material_son": [
+        "Chapa galvanizada / pintada / trapezoidal"
+      ],
+      "hay_que_realizar_tratamiento_de_impermeabilizacion_de_cubiertas": [
+        "Si"
+      ],
+      "fachada_1_largo_de_la_cubierta_o_techo_ingresar_en_metros_en_numeros": "21",
+      "fachada_1_ancho_de_la_cubierta_o_techo": "9",
+      "fachada_1_cantidad_de_cubiertas_o_techos": 23,
+      "seleccionar_material": [
+        "Placas de yeso (durlock)"
+      ],
+      "que_tipo_de_arreglo_hay_que_realizar": "Impermeabilización",
+      "fachada_1_largo_del_piso": "21",
+      "fachada_1_ancho_del_piso": "32",
+      "hay_que_aplicar_impermeabilizacion": [
+        "Si"
+      ],
+      "hay_que_reemplazar_el_cielorraso": [
+        "Si, por m2"
+      ],
+      "fachada_1_largo_de_los_cielorrasos": "21",
+      "fachada_1_ancho_de_los_cielorrasos": "45",
+      "fachada_1_cantidad_de_cielorrasos": 34,
+      "fachada_1_metros_cuadrados_de_cielorrasos_que_hay_que_reemplazar": "14",
+      "fachada_1_sellado_de_junta_marco_muro_en_metros_lineales_completar_con_numeros": "66",
+      "fachada_1_sellado_de_juntas_entre_placas_en_metros_lineales_completar_con_numeros": "4",
+      "fachada_1_cateo_del_revestimiento": [
+        "Solo cateo"
+      ],
+      "fachada_1_metros_cuadrados_de_partes_flojas_a_retirar": "32",
+      "hay_que_remover_vegetacion_invasiva": [
+        "Si"
+      ],
+      "hay_que_retirar_tierra_en_cantero_reparacion_e_impermeabilizacion_no_se_vuelve_a_colocar_tierra_o_plantas": [
+        "Si"
+      ],
+      "hay_que_realizar_emprolijado_reordenamiento_de_cables": [
+        "Si"
+      ],
+      "fachada_1_cuanta_vegetacion_invasiva_hay_que_retirar": 17,
+      "fachada_1_cuantos_metros_cubicos_de_tierra_hay_que_remover_para_luego_impermeabilizar_cantero": 16,
+      "fachada_1_cuantos_cables_hay_que_emprolijar_o_remover": 15,
+      "picado_del_revestimiento_actual_y_ejecucion_de_revoque_en_metros_lineales_completar_con_numeros": "0",
+      "material_del_revestimiento_actual": "0",
+      "fachada_1_comentarios_finales": "Nada",
+      "capataz_puntero_por_cantidad_de_jornadas_completar_con_numeros": "8",
+      "oficial_balancinero_silletero_por_cantidad_de_jornadas_completar_con_numeros": "2",
+      "ayudante_por_cantidad_de_jornadas_completar_con_numeros": "15"
+    },
+    "calculadas": {
+      "por_fachada": {
+        "1": {
+          "limpieza_de_los_sectores_a_intervenir_m2": 1035,
+          "reparaciones_en_hormigon_mamposteria": 45,
+          "sellado_de_grietas_rajaduras_y_fisuras_ml": 55,
+          "reparacion_en_areas_de_ladrillo_visto_m2": 0,
+          "reparaciones_de_revoques_en_fachada_historica_cantidad": 1,
+          "impermeabilizacion_y_pintura_m2": 0,
+          "aplicacion_revestimiento_simil_petreo_m2": 892.2,
+          "tratamiento_sellado_de_ladrillo_a_la_vista_siliconado_m2": 0,
+          "recolocacion_de_ladrillos_cantidad": 0,
+          "reparaciones_de_placas_cantidad": 0,
+          "reemplazo_de_placas_cantidad": 0,
+          "cantidad_de_molduras_cantidad": 0,
+          "tratamiento_anticorrosivo_y_pintura_en_barandas_ml": 0,
+          "re_barnizado_o_pintura_de_pasamanos_ml": 0,
+          "tratamiento_anticorrosivo_y_pintura_en_pasamanos_ml": 0,
+          "re_barnizado_o_pintura_en_pasamanos_ml": 0,
+          "tratamiento_anticorrosivo_y_pintura_en_marcos_vacio_ml": 207,
+          "tratamiento_anticorrosivo_y_pintura_en_marcos_balcon_ml": 0,
+          "re_barnizado_o_pintura_de_persianas_vacio_ml": 207,
+          "re_barnizado_o_pintura_de_persianas_balcon_ml": 230,
+          "reemplazo_de_vidrios_m2": 184,
+          "sellado_marco_muro_ml": 0,
+          "sellado_de_junta_entre_placas_ml": 0,
+          "cateo_de_fachada_m2": 0,
+          "impermeabilizacion_cubierta_losa_hormigon_m2": 0,
+          "impermeabilizacion_cubierta_placas_ceramicas_m2": 0,
+          "impermeabilizacion_cubierta_chapa_galvanizada_m2": 4347,
+          "impermeabilizacion_cubierta_verde_terraza_m2": 0,
+          "impermeabilizacion_cubierta_aislaciones_m2": 0,
+          "cielorraso_impermeabilizacion_yeso_aplicado_m2": 0,
+          "cielorraso_impermeabilizacion_placas_yeso_m2": 32130,
+          "cielorraso_impermeabilizacion_madera_m2": 0,
+          "cielorraso_impermeabilizacion_metalico_m2": 0
+        },
+        "2": {
+          "limpieza_de_los_sectores_a_intervenir_m2": 0,
+          "reparaciones_en_hormigon_mamposteria": 0,
+          "sellado_de_grietas_rajaduras_y_fisuras_ml": 0,
+          "reparacion_en_areas_de_ladrillo_visto_m2": 0,
+          "reparaciones_de_revoques_en_fachada_historica_cantidad": 1,
+          "impermeabilizacion_y_pintura_m2": 0,
+          "aplicacion_revestimiento_simil_petreo_m2": 0,
+          "tratamiento_sellado_de_ladrillo_a_la_vista_siliconado_m2": 0,
+          "recolocacion_de_ladrillos_cantidad": 0,
+          "reparaciones_de_placas_cantidad": 0,
+          "reemplazo_de_placas_cantidad": 0,
+          "cantidad_de_molduras_cantidad": 0,
+          "tratamiento_anticorrosivo_y_pintura_en_barandas_ml": 0,
+          "re_barnizado_o_pintura_de_pasamanos_ml": 0,
+          "tratamiento_anticorrosivo_y_pintura_en_pasamanos_ml": 0,
+          "re_barnizado_o_pintura_en_pasamanos_ml": 0,
+          "tratamiento_anticorrosivo_y_pintura_en_marcos_vacio_ml": 0,
+          "tratamiento_anticorrosivo_y_pintura_en_marcos_balcon_ml": 0,
+          "re_barnizado_o_pintura_de_persianas_vacio_ml": 0,
+          "re_barnizado_o_pintura_de_persianas_balcon_ml": 0,
+          "reemplazo_de_vidrios_m2": 0,
+          "sellado_marco_muro_ml": 0,
+          "sellado_de_junta_entre_placas_ml": 0,
+          "cateo_de_fachada_m2": 0,
+          "impermeabilizacion_cubierta_losa_hormigon_m2": 0,
+          "impermeabilizacion_cubierta_placas_ceramicas_m2": 0,
+          "impermeabilizacion_cubierta_chapa_galvanizada_m2": 0,
+          "impermeabilizacion_cubierta_verde_terraza_m2": 0,
+          "impermeabilizacion_cubierta_aislaciones_m2": 0,
+          "cielorraso_impermeabilizacion_yeso_aplicado_m2": 0,
+          "cielorraso_impermeabilizacion_placas_yeso_m2": 0,
+          "cielorraso_impermeabilizacion_madera_m2": 0,
+          "cielorraso_impermeabilizacion_metalico_m2": 0
+        },
+        "3": {
+          "limpieza_de_los_sectores_a_intervenir_m2": 0,
+          "reparaciones_en_hormigon_mamposteria": 0,
+          "sellado_de_grietas_rajaduras_y_fisuras_ml": 0,
+          "reparacion_en_areas_de_ladrillo_visto_m2": 0,
+          "reparaciones_de_revoques_en_fachada_historica_cantidad": 1,
+          "impermeabilizacion_y_pintura_m2": 0,
+          "aplicacion_revestimiento_simil_petreo_m2": 0,
+          "tratamiento_sellado_de_ladrillo_a_la_vista_siliconado_m2": 0,
+          "recolocacion_de_ladrillos_cantidad": 0,
+          "reparaciones_de_placas_cantidad": 0,
+          "reemplazo_de_placas_cantidad": 0,
+          "cantidad_de_molduras_cantidad": 0,
+          "tratamiento_anticorrosivo_y_pintura_en_barandas_ml": 0,
+          "re_barnizado_o_pintura_de_pasamanos_ml": 0,
+          "tratamiento_anticorrosivo_y_pintura_en_pasamanos_ml": 0,
+          "re_barnizado_o_pintura_en_pasamanos_ml": 0,
+          "tratamiento_anticorrosivo_y_pintura_en_marcos_vacio_ml": 0,
+          "tratamiento_anticorrosivo_y_pintura_en_marcos_balcon_ml": 0,
+          "re_barnizado_o_pintura_de_persianas_vacio_ml": 0,
+          "re_barnizado_o_pintura_de_persianas_balcon_ml": 0,
+          "reemplazo_de_vidrios_m2": 0,
+          "sellado_marco_muro_ml": 0,
+          "sellado_de_junta_entre_placas_ml": 0,
+          "cateo_de_fachada_m2": 0,
+          "impermeabilizacion_cubierta_losa_hormigon_m2": 0,
+          "impermeabilizacion_cubierta_placas_ceramicas_m2": 0,
+          "impermeabilizacion_cubierta_chapa_galvanizada_m2": 0,
+          "impermeabilizacion_cubierta_verde_terraza_m2": 0,
+          "impermeabilizacion_cubierta_aislaciones_m2": 0,
+          "cielorraso_impermeabilizacion_yeso_aplicado_m2": 0,
+          "cielorraso_impermeabilizacion_placas_yeso_m2": 0,
+          "cielorraso_impermeabilizacion_madera_m2": 0,
+          "cielorraso_impermeabilizacion_metalico_m2": 0
+        },
+        "4": {
+          "limpieza_de_los_sectores_a_intervenir_m2": 0,
+          "reparaciones_en_hormigon_mamposteria": 0,
+          "sellado_de_grietas_rajaduras_y_fisuras_ml": 0,
+          "reparacion_en_areas_de_ladrillo_visto_m2": 0,
+          "reparaciones_de_revoques_en_fachada_historica_cantidad": 1,
+          "impermeabilizacion_y_pintura_m2": 0,
+          "aplicacion_revestimiento_simil_petreo_m2": 0,
+          "tratamiento_sellado_de_ladrillo_a_la_vista_siliconado_m2": 0,
+          "recolocacion_de_ladrillos_cantidad": 0,
+          "reparaciones_de_placas_cantidad": 0,
+          "reemplazo_de_placas_cantidad": 0,
+          "cantidad_de_molduras_cantidad": 0,
+          "tratamiento_anticorrosivo_y_pintura_en_barandas_ml": 0,
+          "re_barnizado_o_pintura_de_pasamanos_ml": 0,
+          "tratamiento_anticorrosivo_y_pintura_en_pasamanos_ml": 0,
+          "re_barnizado_o_pintura_en_pasamanos_ml": 0,
+          "tratamiento_anticorrosivo_y_pintura_en_marcos_vacio_ml": 0,
+          "tratamiento_anticorrosivo_y_pintura_en_marcos_balcon_ml": 0,
+          "re_barnizado_o_pintura_de_persianas_vacio_ml": 0,
+          "re_barnizado_o_pintura_de_persianas_balcon_ml": 0,
+          "reemplazo_de_vidrios_m2": 0,
+          "sellado_marco_muro_ml": 0,
+          "sellado_de_junta_entre_placas_ml": 0,
+          "cateo_de_fachada_m2": 0,
+          "impermeabilizacion_cubierta_losa_hormigon_m2": 0,
+          "impermeabilizacion_cubierta_placas_ceramicas_m2": 0,
+          "impermeabilizacion_cubierta_chapa_galvanizada_m2": 0,
+          "impermeabilizacion_cubierta_verde_terraza_m2": 0,
+          "impermeabilizacion_cubierta_aislaciones_m2": 0,
+          "cielorraso_impermeabilizacion_yeso_aplicado_m2": 0,
+          "cielorraso_impermeabilizacion_placas_yeso_m2": 0,
+          "cielorraso_impermeabilizacion_madera_m2": 0,
+          "cielorraso_impermeabilizacion_metalico_m2": 0
+        }
+      },
+      "totales": {
+        "limpieza_de_los_sectores_a_intervenir_m2": 1035,
+        "reparaciones_en_hormigon_mamposteria": 45,
+        "sellado_de_grietas_rajaduras_y_fisuras_ml": 55,
+        "reparacion_en_areas_de_ladrillo_visto_m2": 0,
+        "reparaciones_de_revoques_en_fachada_historica_cantidad": 4,
+        "impermeabilizacion_y_pintura_m2": 0,
+        "aplicacion_revestimiento_simil_petreo_m2": 892.2,
+        "tratamiento_sellado_de_ladrillo_a_la_vista_siliconado_m2": 0,
+        "recolocacion_de_ladrillos_cantidad": 0,
+        "reparaciones_de_placas_cantidad": 0,
+        "reemplazo_de_placas_cantidad": 0,
+        "cantidad_de_molduras_cantidad": 0,
+        "tratamiento_anticorrosivo_y_pintura_en_barandas_ml": 0,
+        "re_barnizado_o_pintura_de_pasamanos_ml": 0,
+        "tratamiento_anticorrosivo_y_pintura_en_pasamanos_ml": 0,
+        "re_barnizado_o_pintura_en_pasamanos_ml": 0,
+        "tratamiento_anticorrosivo_y_pintura_en_marcos_vacio_ml": 207,
+        "tratamiento_anticorrosivo_y_pintura_en_marcos_balcon_ml": 0,
+        "re_barnizado_o_pintura_de_persianas_vacio_ml": 207,
+        "re_barnizado_o_pintura_de_persianas_balcon_ml": 230,
+        "reemplazo_de_vidrios_m2": 184,
+        "sellado_marco_muro_ml": 0,
+        "sellado_de_junta_entre_placas_ml": 0,
+        "cateo_de_fachada_m2": 0,
+        "impermeabilizacion_cubierta_losa_hormigon_m2": 0,
+        "impermeabilizacion_cubierta_placas_ceramicas_m2": 0,
+        "impermeabilizacion_cubierta_chapa_galvanizada_m2": 4347,
+        "impermeabilizacion_cubierta_verde_terraza_m2": 0,
+        "impermeabilizacion_cubierta_aislaciones_m2": 0,
+        "cielorraso_impermeabilizacion_yeso_aplicado_m2": 0,
+        "cielorraso_impermeabilizacion_placas_yeso_m2": 32130,
+        "cielorraso_impermeabilizacion_madera_m2": 0,
+        "cielorraso_impermeabilizacion_metalico_m2": 0
+      }
+    },
+    "variables": {
+      "andamiaje_tubular": 34,
+      "balancines_electromecanicos": 3,
+      "mano_obra": {
+        "capataz": 8,
+        "oficial": 2,
+        "ayudante": 15
+      },
+      "vegetacion_invasiva_a_retirar": 0,
+      "cables_a_emprolijar": 0,
+      "metros_cubicos_tierra_a_retirar": 0
+    }
+  },
+  {
+    "range": "Planilla!A1:Z500",
+    "majorDimension": "ROWS",
+    "values": [
+      [
+        "Bercovich Ingeniería y Construcción"
+      ],
+      [
+        "Direccion de Obra:",
+        "Larrea 864"
+      ],
+      [
+        "Fecha entrega de presupuesto:",
+        "23/9/2025"
+      ],
+      [
+        "Adm/Cliente:"
+      ],
+      [
+        "",
+        "",
+        "",
+        "40"
+      ],
+      [
+        "Código",
+        "Descripción de la tarea",
+        "Unidad",
+        "40",
+        "0",
+        "0",
+        "0",
+        "Cantidad Total",
+        "Precio Unitario",
+        "Precio Fachada 1",
+        "Precio Fachada 2",
+        "Precio  Fachada 3",
+        "Precio Fachada 4",
+        "Total"
+      ],
+      [
+        "Infraestructura de obra"
+      ],
+      [
+        "1",
+        "Implementación de recursos y organización de obra",
+        "gl",
+        "1",
+        "",
+        "",
+        "",
+        "1,00",
+        "$1",
+        "$1",
+        "$0",
+        "$0",
+        "$0",
+        "$1"
+      ],
+      [
+        "2",
+        "Lugar de acopio materiales y herramientas - obrador",
+        "gl",
+        "1",
+        "",
+        "",
+        "",
+        "1,00",
+        "$2",
+        "$2",
+        "$0",
+        "$0",
+        "$0",
+        "$2"
+      ],
+      [
+        "3",
+        "Estructura de protección",
+        "ml",
+        "16",
+        "0",
+        "0",
+        "0",
+        "16,00",
+        "$3",
+        "$48",
+        "$0",
+        "$0",
+        "$0",
+        "$48"
+      ],
+      [
+        "4",
+        "Andamiaje tubular ",
+        "m²",
+        "34",
+        "0",
+        "0",
+        "0",
+        "34,00",
+        "$4",
+        "$136",
+        "$0",
+        "$0",
+        "$0",
+        "$136"
+      ],
+      [
+        "5",
+        "Balancín electromecánico ",
+        "u",
+        "9",
+        "0",
+        "0",
+        "0",
+        "9,00",
+        "$5",
+        "$45",
+        "$0",
+        "$0",
+        "$0",
+        "$45"
+      ],
+      [
+        "Reparaciones"
+      ],
+      [
+        "6",
+        "Limpieza de los sectores a intervenir ",
+        "m²",
+        "672",
+        "0",
+        "0",
+        "0",
+        "672,00",
+        "$6",
+        "$4.032",
+        "$0",
+        "$0",
+        "$0",
+        "$4.032"
+      ],
+      [
+        "7",
+        "Reparaciónes en hormigón / mampostería",
+        "m²",
+        "40",
+        "0",
+        "0",
+        "0",
+        "40,00",
+        "$7",
+        "$280",
+        "$0",
+        "$0",
+        "$0",
+        "$280"
+      ],
+      [
+        "",
+        "Sellado de grietas, rajaduras y fisuras",
+        "ml",
+        "37",
+        "0",
+        "0",
+        "0",
+        "37,00",
+        "$8",
+        "$296",
+        "$0",
+        "$0",
+        "$0",
+        "$296"
+      ],
+      [
+        "8",
+        "Reparaciones en areas de ladrillo vista / tejuelas",
+        "u",
+        "15",
+        "0",
+        "0",
+        "0",
+        "15,00",
+        "$9",
+        "$135",
+        "$0",
+        "$0",
+        "$0",
+        "$135"
+      ],
+      [
+        "",
+        "Reparacion de revoques en fachada historica",
+        "m²",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0,00",
+        "$10",
+        "$0",
+        "$0",
+        "$0",
+        "$0",
+        "$0"
+      ],
+      [
+        "9",
+        "Vegetación invasiva",
+        "u",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0,00",
+        "$11",
+        "$0",
+        "$0",
+        "$0",
+        "$0",
+        "$0"
+      ],
+      [
+        "10",
+        "Emprolijado / reordenamiento de cables",
+        "u",
+        "1035",
+        "0",
+        "0",
+        "0",
+        "1.035,00",
+        "$12",
+        "$12.420",
+        "$0",
+        "$0",
+        "$0",
+        "$12.420"
+      ],
+      [
+        "",
+        "Molduras",
+        "u",
+        "0",
+        "0",
+        "0",
+        "0"
+      ],
+      [
+        "Impermeabilizacion"
+      ],
+      [
+        "11",
+        "Impermeabilización y pintura ",
+        "m²",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0,00",
+        "$13",
+        "$0",
+        "$0",
+        "$0",
+        "$0",
+        "$0"
+      ],
+      [
+        "12",
+        "Aplicación de revestimiento renovador símil pétreo",
+        "m²",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0,00",
+        "$14",
+        "$0",
+        "$0",
+        "$0",
+        "$0",
+        "$0"
+      ],
+      [
+        "13",
+        "Revestimiento de ladrillo a la vista (siliconado)",
+        "m²",
+        "318,9",
+        "0",
+        "0",
+        "0",
+        "318,90",
+        "$15",
+        "$4.784",
+        "$0",
+        "$0",
+        "$0",
+        "$4.784"
+      ],
+      [
+        "14",
+        "Impermeabilización de cubierta — Losa de hormigón con membrana asfáltica / líquida",
+        "m²",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0,00",
+        "$15",
+        "$0",
+        "$0",
+        "$0",
+        "$0",
+        "$0"
+      ],
+      [
+        "15",
+        "Impermeabilización de cubierta — Placas cerámicas / de hormigón / asfálticas",
+        "m²",
+        "2281,25",
+        "0",
+        "0",
+        "0",
+        "2.281,25",
+        "$15",
+        "$34.219",
+        "$0",
+        "$0",
+        "$0",
+        "$34.219"
+      ],
+      [
+        "16",
+        "Impermeabilización de cubierta — Chapa galvanizada / pintada / trapezoidal",
+        "m²",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0,00",
+        "$15",
+        "$0",
+        "$0",
+        "$0",
+        "$0",
+        "$0"
+      ],
+      [
+        "17",
+        "Impermeabilización de cubierta — Cubiertas verdes / terrazas ajardinadas",
+        "m²",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0,00",
+        "$15",
+        "$0",
+        "$0",
+        "$0",
+        "$0",
+        "$0"
+      ],
+      [
+        "18",
+        "Impermeabilización de cubierta — Aislaciones (EPS / PU / lana de vidrio)",
+        "m²",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0,00",
+        "$15",
+        "$0",
+        "$0",
+        "$0",
+        "$0",
+        "$0"
+      ],
+      [
+        "19",
+        "Cielorraso: impermeabilización — Yeso aplicado / suspendido",
+        "m²",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0,00",
+        "$15",
+        "$0",
+        "$0",
+        "$0",
+        "$0",
+        "$0"
+      ],
+      [
+        "20",
+        "Cielorraso: impermeabilización — Placas de yeso (durlock)",
+        "m²",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0,00",
+        "$15",
+        "$0",
+        "$0",
+        "$0",
+        "$0",
+        "$0"
+      ],
+      [
+        "21",
+        "Cielorraso: impermeabilización — Madera",
+        "m²",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0,00",
+        "$15",
+        "$0",
+        "$0",
+        "$0",
+        "$0",
+        "$0"
+      ],
+      [
+        "22",
+        "Cielorraso: impermeabilización — Metálico (rejilla / microperforado)",
+        "m²",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0,00",
+        "$15",
+        "$0",
+        "$0",
+        "$0",
+        "$0",
+        "$0"
+      ],
+      [
+        "Herreria"
+      ],
+      [
+        "23",
+        "Tratamiento anticorrosivo y pintura en Barandas de balcón",
+        "ml",
+        "75",
+        "0",
+        "0",
+        "0",
+        "75,00",
+        "$16",
+        "$1.200",
+        "$0",
+        "$0",
+        "$0",
+        "$1.200"
+      ],
+      [
+        "24",
+        "Tratamiento anticorrosivo y pintura en Marcos exteriores de aberturas que dan al vacío (lo que se ve del exterior con la cortina baja)",
+        "ml",
+        "176",
+        "0",
+        "0",
+        "0",
+        "176,00",
+        "$17",
+        "$2.992",
+        "$0",
+        "$0",
+        "$0",
+        "$2.992"
+      ],
+      [
+        "25",
+        "Tratamiento anticorrosivo y pintura en Marcos exteriores de aberturas que dan a balcón (lo que se ve del exterior con la cortina baja)",
+        "ml",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0,00",
+        "$18",
+        "$0",
+        "$0",
+        "$0",
+        "$0",
+        "$0"
+      ],
+      [
+        "26",
+        "Tratamiento anticorrosivo y pintura en pasamanos",
+        "ml",
+        "0",
+        "0",
+        "0",
+        "0"
+      ],
+      [
+        "Madera"
+      ],
+      [
+        "27",
+        "Re-barnizado o pintura de pasamanos de barandas",
+        "ml",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0,00",
+        "$19",
+        "$0",
+        "$0",
+        "$0",
+        "$0",
+        "$0"
+      ],
+      [
+        "28",
+        "Re-barnizado o pintura de persianas que dan al vacío",
+        "m²",
+        "176",
+        "0",
+        "0",
+        "0",
+        "176,00",
+        "$20",
+        "$3.520",
+        "$0",
+        "$0",
+        "$0",
+        "$3.520"
+      ],
+      [
+        "30",
+        "Re-barnizado o pintura en persianas que dan al balcón",
+        "m²",
+        "0",
+        "0",
+        "0",
+        "0"
+      ],
+      [
+        "",
+        "Re-barnizado en barandas ",
+        "ml",
+        "0",
+        "0",
+        "0",
+        "0",
+        "",
+        "$21",
+        "$0",
+        "$0",
+        "$0",
+        "$0",
+        "$0"
+      ],
+      [
+        "Sellados"
+      ],
+      [
+        "31",
+        " Sellado de junta marco-muro ",
+        " ml ",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0,00",
+        "$22",
+        "$0",
+        "$0",
+        "$0",
+        "$0",
+        "$0"
+      ],
+      [
+        "32",
+        " Sellado de juntas entre placas ",
+        " ml ",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0,00",
+        "$23",
+        "$0",
+        "$0",
+        "$0",
+        "$0",
+        "$0"
+      ],
+      [
+        "Cateo"
+      ],
+      [
+        "33",
+        "Cateo del revestimiento xxxxxxxxx",
+        "u",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0,00",
+        "$24",
+        "$0",
+        "$0",
+        "$0",
+        "$0",
+        "$0"
+      ],
+      [
+        "Otros"
+      ],
+      [
+        "35",
+        "Picado del revestimiento actual de xxxxx y ejecucion de revoque",
+        "m²",
+        "",
+        "",
+        "",
+        "",
+        "0,00",
+        "$25",
+        "$0",
+        "$0",
+        "$0",
+        "$0",
+        "$0"
+      ],
+      [
+        "36",
+        "Recolocacion de ladrillos",
+        "u",
+        "8",
+        "0",
+        "0",
+        "0",
+        "8,00",
+        "$26",
+        "$208",
+        "$0",
+        "$0",
+        "$0",
+        "$208"
+      ],
+      [
+        "37",
+        "Retiro de tierra en cantero, reparacion e impermeabilizacion (no se vuelve a colocar tierra o plantas) (precio por unidad,)",
+        "u",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0,00",
+        "$27",
+        "$0",
+        "$0",
+        "$0",
+        "$0",
+        "$0"
+      ],
+      [
+        "38",
+        "Reparación de placas",
+        "u",
+        "7",
+        "0",
+        "0",
+        "0",
+        "7,00",
+        "$27",
+        "$189",
+        "$0",
+        "$0",
+        "$0",
+        "$189"
+      ],
+      [
+        "39",
+        "Reemplazo de placas",
+        "u",
+        "8",
+        "0",
+        "0",
+        "0",
+        "8,00",
+        "$27",
+        "$216",
+        "$0",
+        "$0",
+        "$0",
+        "$216"
+      ],
+      [
+        "40",
+        "Reemplazo de vidrios",
+        "m²",
+        "108",
+        "0",
+        "0",
+        "0",
+        "108,00",
+        "$27",
+        "$2.916",
+        "$0",
+        "$0",
+        "$0",
+        "$2.916"
+      ],
+      [
+        "41",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "0,00",
+        "$27",
+        "$0",
+        "$0",
+        "$0",
+        "$0",
+        "$0"
+      ],
+      [
+        "Total Ítems:",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "$64.317",
+        "$0",
+        "$0",
+        "$0",
+        "$64.317"
+      ],
+      [],
+      [],
+      [
+        "Mano de obra",
+        "Descripción",
+        "Unidad",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "Precio Unitario",
+        "",
+        "",
+        "",
+        "",
+        "Total"
+      ],
+      [
+        "MO-01",
+        "Capataz - puntero",
+        "jornada",
+        "8",
+        "",
+        "",
+        "",
+        "",
+        "$55.000",
+        "",
+        "",
+        "",
+        "",
+        "$440.000"
+      ],
+      [
+        "MO-02",
+        "Oficial - Balancinero - Silletero",
+        "jornada",
+        "3",
+        "",
+        "",
+        "",
+        "",
+        "$50.000",
+        "",
+        "",
+        "",
+        "",
+        "$150.000"
+      ],
+      [
+        "MO-03",
+        "Ayudante",
+        "jornada",
+        "15",
+        "",
+        "",
+        "",
+        "",
+        "$45.000",
+        "",
+        "",
+        "",
+        "",
+        "$675.000"
+      ],
+      [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "Total Mano de obra diario ",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "$1.265.000"
+      ],
+      [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "Total Mano de obra (xMes)",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "$25.300.000"
+      ],
+      [],
+      [],
+      [
+        "Tiempo de obra (Meses):",
+        "8"
+      ],
+      [
+        "Total Tanto M de O:",
+        "$202.400.000"
+      ],
+      [
+        "Total Materiales:",
+        "$1.358.768.916"
+      ],
+      [
+        "Subtot M de O + Mat",
+        "$1.561.168.916"
+      ],
+      [
+        "Gastos generales Obra",
+        "15%"
+      ],
+      [
+        "Gastos generales empresa",
+        "20%"
+      ],
+      [
+        "Costo costo:",
+        "$2.107.578.037"
+      ],
+      [
+        "Margen (X%):",
+        "10%"
+      ],
+      [
+        "Precio (MdeO+Mat+Marg):",
+        "$2.318.335.841"
+      ],
+      [
+        "Precio x Ítems:",
+        "$64.317"
+      ],
+      [
+        "Verif Precio MO x 5:",
+        "$1.012.000.000"
+      ],
+      [
+        "Promedio",
+        "$1.110.133.386"
+      ],
+      [
+        "Precio FINAL",
+        "$770.260"
+      ],
+      [
+        "c/IVA 21%:",
+        "$932.015"
+      ]
+    ]
+  }
+]
